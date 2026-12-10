@@ -207,10 +207,10 @@ pre{margin:0;font:12px/1.5 var(--mono);background:var(--bg);border-radius:12px;p
       <div class="stack">
         <p class="small" id="storeState"></p>
         <p class="muted small">Without sync, weigh-ins live only in this browser and iOS can clear them. With sync, they are also kept in a private GitHub repo of yours and shared between phones.</p>
-        <label for="syncRepo">Private repo (owner/name)<input id="syncRepo" placeholder="Callumpje1/scale-data" autocapitalize="off" autocomplete="off"></label>
+        <label for="syncRepo">Private repo (owner/name)<input id="syncRepo" placeholder="owner/name" autocapitalize="off" autocomplete="off"></label>
         <label for="syncToken">Access token for that repo (Contents: read and write)<input id="syncToken" type="password" autocomplete="off"></label>
         <div class="row"><button class="primary" id="syncSave">Save and sync now</button><button class="quiet" id="syncOff">Turn sync off</button></div>
-        <p class="small" id="syncState"></p>
+        <p id="syncState" style="font-weight:600"></p>
         <div class="row"><button id="copyCsv">Copy as CSV</button><button id="dlCsv">Download CSV</button></div>
         <label for="importBox">Paste a CSV backup to restore<textarea id="importBox" rows="3" placeholder="date,profile,kg,balance_raw,impedance_raw"></textarea></label>
         <button id="importBtn">Import pasted CSV</button>
@@ -293,11 +293,22 @@ let syncTimer = null, syncing = false, syncMsg = '';
 function syncSoon(){ if (!syncCfg.repo || !syncCfg.token) return; clearTimeout(syncTimer); syncTimer = setTimeout(sync, 1500); }
 async function gh(method, body){
   const url = 'https://api.github.com/repos/' + syncCfg.repo + '/contents/' + SYNC_FILE + (method === 'GET' ? '?t=' + Date.now() : '');
-  return fetch(url, {method, cache: 'no-store', body: body ? JSON.stringify(body) : undefined,
-    headers: {'Accept': 'application/vnd.github+json', 'Authorization': 'Bearer ' + syncCfg.token}});
+  // give up after 20 s so a stuck request can never block later syncs
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 20000);
+  try{
+    const r = await fetch(url, {method, cache: 'no-store', signal: ctl.signal, body: body ? JSON.stringify(body) : undefined,
+      headers: {'Accept': 'application/vnd.github+json', 'Authorization': 'Bearer ' + syncCfg.token}});
+    log('Sync ' + method + ' -> ' + r.status);
+    return r;
+  }catch(e){
+    log('Sync ' + method + ' failed: ' + (e && (e.name + ' ' + e.message)));
+    throw new Error(e && e.name === 'AbortError' ? 'GitHub did not answer within 20 seconds' : 'could not reach GitHub (' + (e && e.message || e) + ')');
+  }finally{ clearTimeout(timer); }
 }
-async function sync(attempt){
-  if (!syncCfg.repo || !syncCfg.token || syncing) return;
+async function ghWhy(r){ try{ const j = await r.json(); return j && j.message ? ' GitHub says: ' + j.message : ''; }catch(e){ return ''; } }
+async function sync(attempt, loud){
+  if (!syncCfg.repo || !syncCfg.token) return;
+  if (syncing){ if (loud) toast('Still syncing, one moment.'); return; }
   syncing = true; syncMsg = 'Syncing'; renderStore();
   try{
     const r = await gh('GET'); let sha, remoteText = '';
@@ -306,17 +317,18 @@ async function sync(attempt){
       const before = JSON.stringify(payload());
       try{ mergeData(JSON.parse(remoteText)); }catch(e){ throw new Error('the file in the repo is not valid JSON'); }
       if (JSON.stringify(payload()) !== before){ saveData(true); render(); }
-    } else if (r.status === 401 || r.status === 403){ throw new Error('GitHub refused the token (' + r.status + ')');
+    } else if (r.status === 401 || r.status === 403){ throw new Error('GitHub refused the token (' + r.status + ').' + await ghWhy(r));
     } else if (r.status !== 404){ throw new Error('GitHub answered ' + r.status + '. Check the repo name.'); }
     const mine = JSON.stringify(payload(), null, 1);
     if (mine !== remoteText){
       const w = await gh('PUT', {message: 'Update weigh-ins', content: b64e(mine), sha});
-      if (w.status === 409 || w.status === 422){ syncing = false; if (!attempt) return sync(1); throw new Error('the file changed while saving'); }
-      if (w.status === 404) throw new Error('repo not found, or the token cannot write to it');
-      if (!w.ok) throw new Error('GitHub answered ' + w.status + ' while saving');
+      if (w.status === 409 || w.status === 422){ syncing = false; if (!attempt) return sync(1, loud); throw new Error('the file changed while saving.' + await ghWhy(w)); }
+      if (w.status === 404 || w.status === 403) throw new Error('the token cannot write to ' + syncCfg.repo + ' (' + w.status + '). It needs Contents: Read and write on that repo.' + await ghWhy(w));
+      if (!w.ok) throw new Error('GitHub answered ' + w.status + ' while saving.' + await ghWhy(w));
     }
     syncCfg.last = Date.now(); store.set('scale.sync.v1', syncCfg); syncMsg = '';
-  }catch(e){ syncMsg = 'Sync failed: ' + (e.message || e); }
+    if (loud) toast('Synced with ' + syncCfg.repo + '.');
+  }catch(e){ syncMsg = 'Sync failed: ' + (e.message || e); log(syncMsg); if (loud) toast(syncMsg); }
   syncing = false; renderStore();
 }
 function renderStore(){
@@ -324,8 +336,10 @@ function renderStore(){
     ? entries.length + ' weigh-ins saved in this browser.'
     : 'This browser is not saving data. Check private mode or free space, and copy a CSV backup now.';
   const on = syncCfg.repo && syncCfg.token;
+  $('syncSave').textContent = syncing ? 'Syncing\u2026' : 'Save and sync now';
+  $('syncState').style.color = syncMsg && !syncing ? 'var(--warn)' : '';
   $('syncState').textContent = !on ? 'Sync is off.' : syncMsg ? syncMsg + (syncing ? '…' : '')
-    : syncCfg.last ? 'Synced with ' + syncCfg.repo + ' at ' + new Date(syncCfg.last).toLocaleTimeString(undefined, {hour:'2-digit', minute:'2-digit'}) + '.' : 'Sync is on, not run yet.';
+    : syncCfg.last ? '\u2713 Synced with ' + syncCfg.repo + ' at ' + new Date(syncCfg.last).toLocaleTimeString(undefined, {hour:'2-digit', minute:'2-digit'}) + '.' : 'Sync is on, not run yet.';
 }
 
 /* ---------- formatting and numbers ---------- */
@@ -591,12 +605,12 @@ $('importBtn').onclick = () => {
   }
   saveData(); render(); toast(n ? 'Imported ' + n + ' weigh-ins.' : 'No new rows found.');
 };
-$('syncRepo').value = syncCfg.repo; $('syncToken').value = syncCfg.token;
+$('syncRepo').value = syncCfg.repo || 'Callumpje1/scale-data'; $('syncToken').value = syncCfg.token;
 $('syncSave').onclick = () => {
   syncCfg.repo = $('syncRepo').value.trim().replace(/^https:\/\/github\.com\//, '').replace(/\/$/, ''); syncCfg.token = $('syncToken').value.trim();
   store.set('scale.sync.v1', syncCfg);
-  if (!/^[\w.-]+\/[\w.-]+$/.test(syncCfg.repo) || !syncCfg.token){ syncMsg = 'Fill in the repo as owner/name and paste a token.'; renderStore(); return; }
-  sync();
+  if (!/^[\w.-]+\/[\w.-]+$/.test(syncCfg.repo) || !syncCfg.token){ toast(!syncCfg.repo ? 'The repo field is empty. Type Callumpje1/scale-data.' : !syncCfg.token ? 'The token field is empty. Paste the token first.' : 'Write the repo as owner/name, for example Callumpje1/scale-data.'); renderStore(); return; }
+  sync(0, true);
 };
 $('syncOff').onclick = () => { syncCfg = {repo: '', token: '', last: 0}; store.set('scale.sync.v1', syncCfg); $('syncRepo').value = ''; $('syncToken').value = ''; syncMsg = ''; renderStore(); };
 
