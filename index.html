@@ -353,27 +353,57 @@ function log(s){
 function setStatus(state, text){ $('status').dataset.s = state; $('statusText').textContent = text; }
 function hint(text){ $('hint').hidden = !text; $('hint').textContent = text || ''; }
 
+// Bluefy sometimes rejects with a plain string or object instead of an Error.
+function errText(e){
+  if (e == null) return 'no details given';
+  if (typeof e === 'string') return e;
+  const parts = [e.name, e.message].filter(Boolean);
+  if (parts.length) return parts.join(': ');
+  try{ const j = JSON.stringify(e); if (j && j !== '{}') return j; }catch(_){}
+  return String(e);
+}
+const wait = ms => new Promise(r => setTimeout(r, ms));
+let stage = '';
 $('connect').onclick = async () => {
   if (!navigator.bluetooth){ $('noBle').hidden = false; return; }
   hint('');
   try{
     if (!device){
+      stage = 'picking the scale';
       setStatus('busy', 'Choose your scale');
+      log('Browser: ' + navigator.userAgent);
       device = await navigator.bluetooth.requestDevice({acceptAllDevices: true, optionalServices: serviceList()});
-      device.addEventListener('gattserverdisconnected', onDisconnect);
-      log('Chosen device: ' + (device.name || '(no name)'));
+      try{ device.addEventListener('gattserverdisconnected', onDisconnect); }catch(e){ log('No disconnect event: ' + errText(e)); }
+      log('Chosen device: ' + (device.name || '(no name)') + ' id ' + device.id);
     }
     await openGatt();
   }catch(e){
-    log('Error: ' + e.name + ' ' + e.message);
-    if (e.name === 'NotFoundError'){ setStatus('off', 'Not connected'); hint('No scale picked. Step on the scale to wake it, then try again.'); }
-    else { setStatus('off', 'Not connected'); hint('Could not connect (' + e.message + '). Step on the scale to wake it and try again.'); }
+    const txt = errText(e);
+    log('Error while ' + stage + ': ' + txt);
+    setStatus('off', 'Not connected');
+    if (stage === 'picking the scale'){
+      device = null;
+      hint(/cancel|NotFound/i.test(txt)
+        ? 'No scale picked. Step on the scale so its display lights up, then tap Connect and choose LG1178.'
+        : 'The device list failed (' + txt + '). Close the Fitdays app completely, step on the scale and try again.');
+    } else {
+      $('rawPanel').open = true;
+      hint('Failed while ' + stage + ' (' + txt + '). Close the Fitdays app completely, step on the scale so the display is lit, and tap Reconnect.');
+      $('connect').textContent = 'Reconnect';
+    }
   }
 };
 
 async function openGatt(){
   setStatus('busy', 'Connecting');
-  const server = await device.gatt.connect();
+  stage = 'connecting to the scale';
+  let server = null, lastErr = null;
+  for (let i = 0; i < 3 && !server; i++){
+    try{ server = await device.gatt.connect(); }
+    catch(e){ lastErr = e; log('Connect attempt ' + (i+1) + ' failed: ' + errText(e)); await wait(700); }
+  }
+  if (!server) throw lastErr;
+  stage = 'reading what the scale offers';
   let services = [];
   try{ services = await server.getPrimaryServices(); }
   catch(e){
