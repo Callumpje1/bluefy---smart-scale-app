@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weigh-in</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: one column, the number first, the trend second, the plumbing folded away at the bottom. */
+:root{
+  --bg:#EEF1F4; --surface:#FFFFFF; --ink:#131A22; --muted:#566270; --line:#D5DBE2;
+  --accent:#2447F0; --accent-ink:#FFFFFF; --good:#0E7A53; --warn:#A45A00;
+  --display:"Bricolage Grotesque","Figtree",ui-sans-serif,sans-serif;
+  --body:"Figtree",ui-sans-serif,-apple-system,"Segoe UI",sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,monospace;
+  --ease:cubic-bezier(.23,1,.32,1);
+}
+@media (prefers-color-scheme:dark){:root{
+  color-scheme:dark;
+  --bg:#0E1216; --surface:#161C22; --ink:#EAEEF2; --muted:#93A0AD; --line:#2A333D;
+  --accent:#8196FF; --accent-ink:#0B1020; --good:#56C99B; --warn:#E5A44B;
+}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:400 16px/1.5 var(--body);-webkit-text-size-adjust:100%}
+main{max-width:560px;margin:0 auto;padding:20px 16px 48px;display:flex;flex-direction:column;gap:16px}
+h1,h2{margin:0;font-family:var(--display);text-wrap:balance}
+h1{font-size:20px;font-weight:700;letter-spacing:-.01em}
+h2{font-size:16px;font-weight:700}
+button,input,textarea{font:inherit;color:inherit}
+button{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--surface);padding:0 16px;font-weight:600;cursor:pointer;transition:transform 120ms var(--ease)}
+button:active{transform:scale(.97)}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:transparent}
+button.quiet{border-color:transparent;background:transparent;color:var(--muted);padding:0 10px}
+button:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input,textarea{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--surface);padding:8px 12px;width:100%}
+label{font-size:14px;color:var(--muted);display:flex;flex-direction:column;gap:6px}
+.card{background:var(--surface);border-radius:20px;padding:20px}
+.muted{color:var(--muted)} .small{font-size:14px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.num{font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* header */
+header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.status{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--muted)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--line)}
+.status[data-s="on"] .dot{background:var(--good)}
+.status[data-s="busy"] .dot{background:var(--warn);animation:pulse 1s infinite alternate}
+@keyframes pulse{to{opacity:.3}}
+
+/* reading */
+.reading{display:flex;flex-direction:column;gap:14px}
+.big{font-family:var(--display);font-weight:700;font-size:clamp(72px,24vw,112px);line-height:.95;letter-spacing:-.04em}
+.big small{font-size:.26em;font-weight:500;letter-spacing:0;color:var(--muted);margin-left:.2em}
+.big.live{color:var(--accent)}
+.deltas{display:flex;gap:20px;flex-wrap:wrap}
+.deltas div{display:flex;flex-direction:column}
+.deltas b{font-weight:600;font-size:18px}
+.down{color:var(--good)} .up{color:var(--warn)}
+.notice{border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:14px}
+
+/* chart */
+.tabs{display:flex;gap:4px;background:var(--bg);border-radius:12px;padding:4px}
+.tabs button{min-height:36px;border:0;background:transparent;border-radius:9px;padding:0 12px;font-size:14px;color:var(--muted)}
+.tabs button[aria-pressed="true"]{background:var(--surface);color:var(--ink)}
+svg{display:block;width:100%;height:auto}
+.grid{stroke:var(--line);stroke-width:1}
+.axis{fill:var(--muted);font:12px var(--body)}
+.raw{fill:var(--muted);opacity:.45}
+.avg{fill:none;stroke:var(--accent);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+.area{fill:var(--accent);opacity:.08}
+.end{fill:var(--accent);stroke:var(--surface);stroke-width:3}
+
+/* history */
+ul{list-style:none;margin:0;padding:0}
+li.entry{display:grid;grid-template-columns:1fr auto auto 44px;align-items:center;gap:10px;padding:6px 0;border-top:1px solid var(--line)}
+li.entry:first-child{border-top:0}
+li.entry .kg{font-weight:600}
+details>summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center;list-style:none}
+details>summary::-webkit-details-marker{display:none}
+details>summary::after{content:"+";margin-left:auto;color:var(--muted);font-size:20px}
+details[open]>summary::after{content:"–"}
+.stack{display:flex;flex-direction:column;gap:12px}
+pre{margin:0;font:12px/1.5 var(--mono);background:var(--bg);border-radius:12px;padding:12px;max-height:260px;overflow:auto;white-space:pre-wrap;word-break:break-all}
+#toast{position:fixed;left:16px;right:16px;bottom:16px;max-width:528px;margin:0 auto;background:var(--ink);color:var(--bg);border-radius:14px;padding:8px 8px 8px 16px;display:none;align-items:center;justify-content:space-between;gap:12px}
+#toast button{background:transparent;border-color:transparent;color:inherit;text-decoration:underline}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Weigh-in</h1>
+    <span class="status" id="status" data-s="off"><span class="dot"></span><span id="statusText">Not connected</span></span>
+  </header>
+
+  <section class="card reading" aria-live="polite">
+    <div>
+      <div class="big num" id="big">–<small>kg</small></div>
+      <div class="muted small" id="bigNote">No weigh-ins yet. Step on the scale, then connect.</div>
+    </div>
+    <div class="deltas num" id="deltas" hidden>
+      <div><span class="muted small">vs 7 days ago</span><b id="d7">–</b></div>
+      <div><span class="muted small">vs 30 days ago</span><b id="d30">–</b></div>
+      <div><span class="muted small">7-day average</span><b id="avg7">–</b></div>
+    </div>
+    <div class="row">
+      <button class="primary" id="connect">Connect scale</button>
+      <button id="saveNow" hidden>Save this reading</button>
+    </div>
+    <div class="notice" id="noBle" hidden>This browser can't use Bluetooth. Open this page in Bluefy on your iPhone. You can still add weights by hand below.</div>
+    <div class="notice" id="hint" hidden></div>
+  </section>
+
+  <section class="card stack">
+    <div class="row" style="justify-content:space-between">
+      <h2>Trend</h2>
+      <div class="tabs" role="group" aria-label="Chart range">
+        <button data-range="30" aria-pressed="true">30 days</button>
+        <button data-range="90" aria-pressed="false">90 days</button>
+        <button data-range="0" aria-pressed="false">All</button>
+      </div>
+    </div>
+    <div id="chart"></div>
+    <div class="muted small">Line is your 7-day average. Dots are single weigh-ins.</div>
+  </section>
+
+  <section class="card stack">
+    <h2>History</h2>
+    <ul id="history"></ul>
+    <details>
+      <summary>Add a weight by hand</summary>
+      <form class="stack" id="manual">
+        <label for="mKg">Weight in kg<input id="mKg" type="number" inputmode="decimal" step="0.05" min="2" max="300" required></label>
+        <label for="mWhen">When (leave empty for now)<input id="mWhen" type="datetime-local"></label>
+        <button class="primary" type="submit">Add weight</button>
+      </form>
+    </details>
+    <details>
+      <summary>Backup</summary>
+      <div class="stack">
+        <p class="muted small" style="margin:0">Weigh-ins are stored in this browser only. Copy a backup now and then.</p>
+        <div class="row"><button id="copyCsv">Copy as CSV</button><button id="dlCsv">Download CSV</button></div>
+        <label for="importBox">Paste a CSV backup to restore<textarea id="importBox" rows="3" placeholder="date,kg,fat"></textarea></label>
+        <button id="importBtn">Import pasted CSV</button>
+      </div>
+    </details>
+  </section>
+
+  <section class="card">
+    <details id="rawPanel">
+      <summary>Raw data and setup</summary>
+      <div class="stack">
+        <p class="muted small" style="margin:0">If the big number stays empty while you stand on the scale: type what the scale's display shows and the page will look for it in the data.</p>
+        <div class="row">
+          <label for="calKg" style="flex:1;min-width:140px">Scale display says (kg)<input id="calKg" type="number" inputmode="decimal" step="0.05"></label>
+          <button id="calBtn" style="align-self:flex-end">Find it</button>
+        </div>
+        <div class="small" id="calOut"></div>
+        <label for="extraUuids">Extra service IDs, comma separated (only if nothing shows up in the log)<input id="extraUuids" placeholder="ffb0, 6e400001-b5a3-f393-e0a9-e50e24dcca9e"></label>
+        <div class="row"><button id="copyLog">Copy log</button><button class="quiet" id="forget">Forget learned format</button></div>
+        <pre id="log" aria-label="Bluetooth log">Nothing received yet.</pre>
+      </div>
+    </details>
+  </section>
+</main>
+<div id="toast" role="status"><span id="toastText"></span><button id="toastUndo">Undo</button></div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const DAY = 864e5;
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+};
+let entries = store.get('scale.entries.v1', []);      // {id,t,kg,fat?}
+let learned = store.get('scale.decoder.v1', null);    // {uuid,len,off,fmt,div}
+let range = store.get('scale.range.v1', 30);
+$('extraUuids').value = store.get('scale.extra.v1', '');
+
+/* ---------- formatting ---------- */
+const f1 = n => n.toFixed(1);
+const signed = n => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n).toFixed(1);
+const dShort = t => new Date(t).toLocaleDateString(undefined, {day:'numeric', month:'short'});
+const dLong = t => new Date(t).toLocaleString(undefined, {weekday:'short', day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'});
+
+/* ---------- data ---------- */
+function sorted(){ return entries.slice().sort((a,b) => a.t - b.t); }
+function avgAt(list, t){
+  const w = list.filter(e => e.t <= t && e.t > t - 7*DAY);
+  return w.length ? w.reduce((s,e) => s + e.kg, 0) / w.length : null;
+}
+function atOrBefore(list, t){ let r = null; for (const e of list) if (e.t <= t) r = e; return r; }
+function addEntry(kg, t, fat){
+  const e = {id: Date.now() + '-' + Math.random().toString(36).slice(2,7), t: t || Date.now(), kg: Math.round(kg*100)/100};
+  if (fat != null) e.fat = fat;
+  entries.push(e); store.set('scale.entries.v1', entries); render(); return e;
+}
+
+/* ---------- render ---------- */
+let live = null; // current reading from the scale
+function render(){
+  const list = sorted(), last = list[list.length-1];
+  const big = $('big');
+  if (live != null){
+    big.innerHTML = f1(live) + '<small>kg</small>'; big.classList.add('live');
+    $('bigNote').textContent = 'Reading from the scale. Stand still.';
+  } else if (last){
+    big.innerHTML = f1(last.kg) + '<small>kg</small>'; big.classList.remove('live');
+    $('bigNote').textContent = 'Last weigh-in: ' + dLong(last.t) + (last.fat != null ? ' · ' + f1(last.fat) + '% body fat' : '');
+  } else {
+    big.innerHTML = '–<small>kg</small>'; big.classList.remove('live');
+    $('bigNote').textContent = 'No weigh-ins yet. Step on the scale, then connect.';
+  }
+  $('saveNow').hidden = live == null;
+  $('deltas').hidden = !last;
+  if (last){
+    const set = (el, days) => {
+      const ref = atOrBefore(list, last.t - days*DAY);
+      el.className = '';
+      if (!ref){ el.textContent = '–'; return; }
+      const d = last.kg - ref.kg; el.textContent = signed(d) + ' kg';
+      el.className = d < -0.04 ? 'down' : d > 0.04 ? 'up' : '';
+    };
+    set($('d7'), 7); set($('d30'), 30);
+    $('avg7').textContent = f1(avgAt(list, last.t)) + ' kg';
+  }
+  renderChart(list); renderHistory(list);
+}
+
+function renderChart(list){
+  const box = $('chart');
+  const now = Date.now();
+  const pts = range ? list.filter(e => e.t >= now - range*DAY) : list;
+  if (!pts.length){ box.innerHTML = '<p class="muted small" style="margin:24px 0">No weigh-ins in this period.</p>'; return; }
+  const W = 600, H = 230, L = 44, R = 14, T = 14, B = 28;
+  const avg = pts.map(e => ({t: e.t, kg: avgAt(list, e.t)}));
+  const all = pts.map(e => e.kg).concat(avg.map(a => a.kg));
+  let lo = Math.floor((Math.min(...all) - 0.3) * 2) / 2, hi = Math.ceil((Math.max(...all) + 0.3) * 2) / 2;
+  if (hi - lo < 1){ hi += 0.5; lo -= 0.5; }
+  const t0 = pts[0].t, t1 = pts[pts.length-1].t, span = Math.max(t1 - t0, 1);
+  const x = t => pts.length === 1 ? (L + W - R) / 2 : L + (t - t0) / span * (W - L - R);
+  const y = k => T + (hi - k) / (hi - lo) * (H - T - B);
+  let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Weight from ' + dShort(t0) + ' to ' + dShort(t1) + ', between ' + f1(lo) + ' and ' + f1(hi) + ' kg">';
+  for (let i = 0; i <= 2; i++){
+    const k = lo + (hi - lo) * i / 2;
+    s += '<line class="grid" x1="' + L + '" x2="' + (W-R) + '" y1="' + y(k) + '" y2="' + y(k) + '"/>';
+    s += '<text class="axis" x="' + (L-8) + '" y="' + (y(k)+4) + '" text-anchor="end">' + f1(k) + '</text>';
+  }
+  const path = avg.map((a,i) => (i ? 'L' : 'M') + x(a.t).toFixed(1) + ' ' + y(a.kg).toFixed(1)).join(' ');
+  if (avg.length > 1){
+    s += '<path class="area" d="' + path + ' L' + x(t1).toFixed(1) + ' ' + (H-B) + ' L' + x(t0).toFixed(1) + ' ' + (H-B) + ' Z"/>';
+    s += '<path class="avg" d="' + path + '"/>';
+  }
+  for (const e of pts) s += '<circle class="raw" r="3" cx="' + x(e.t).toFixed(1) + '" cy="' + y(e.kg).toFixed(1) + '"/>';
+  const end = avg[avg.length-1];
+  s += '<circle class="end" r="6" cx="' + x(end.t).toFixed(1) + '" cy="' + y(end.kg).toFixed(1) + '"/>';
+  s += '<text class="axis" x="' + L + '" y="' + (H-6) + '">' + dShort(t0) + '</text>';
+  if (pts.length > 1) s += '<text class="axis" x="' + (W-R) + '" y="' + (H-6) + '" text-anchor="end">' + dShort(t1) + '</text>';
+  box.innerHTML = s + '</svg>';
+}
+
+function renderHistory(list){
+  const ul = $('history'); ul.textContent = '';
+  if (!list.length){ ul.innerHTML = '<li class="muted small">Your weigh-ins will show up here.</li>'; return; }
+  const rev = list.slice().reverse().slice(0, 60);
+  rev.forEach((e, i) => {
+    const prev = list[list.length - 2 - i];
+    const li = document.createElement('li'); li.className = 'entry num';
+    const when = document.createElement('span'); when.className = 'small'; when.textContent = dLong(e.t);
+    const d = document.createElement('span'); d.className = 'small muted';
+    if (prev){ const diff = e.kg - prev.kg; d.textContent = signed(diff); }
+    const kg = document.createElement('span'); kg.className = 'kg'; kg.textContent = f1(e.kg) + ' kg';
+    const del = document.createElement('button'); del.className = 'quiet'; del.textContent = '×';
+    del.setAttribute('aria-label', 'Delete weigh-in of ' + dLong(e.t));
+    del.onclick = () => removeEntry(e.id);
+    li.append(when, d, kg, del); ul.append(li);
+  });
+}
+
+let undo = null, toastTimer = null;
+function toast(text, undoFn){
+  $('toastText').textContent = text; undo = undoFn || null;
+  $('toastUndo').hidden = !undoFn; $('toast').style.display = 'flex';
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('toast').style.display = 'none'; }, 5000);
+}
+$('toastUndo').onclick = () => { if (undo) undo(); $('toast').style.display = 'none'; };
+function removeEntry(id){
+  const e = entries.find(x => x.id === id); if (!e) return;
+  entries = entries.filter(x => x.id !== id); store.set('scale.entries.v1', entries); render();
+  toast('Weigh-in deleted.', () => { entries.push(e); store.set('scale.entries.v1', entries); render(); });
+}
+
+/* ---------- controls ---------- */
+document.querySelectorAll('.tabs button').forEach(b => {
+  b.setAttribute('aria-pressed', String(+b.dataset.range === range));
+  b.onclick = () => {
+    range = +b.dataset.range; store.set('scale.range.v1', range);
+    document.querySelectorAll('.tabs button').forEach(o => o.setAttribute('aria-pressed', String(o === b)));
+    render();
+  };
+});
+$('manual').onsubmit = ev => {
+  ev.preventDefault();
+  const kg = parseFloat($('mKg').value); if (!(kg > 0)) return;
+  const w = $('mWhen').value ? new Date($('mWhen').value).getTime() : Date.now();
+  addEntry(kg, w); $('mKg').value = ''; $('mWhen').value = ''; toast('Added ' + f1(kg) + ' kg.');
+};
+function csv(){ return 'date,kg,fat\n' + sorted().map(e => new Date(e.t).toISOString() + ',' + e.kg + ',' + (e.fat ?? '')).join('\n'); }
+async function copy(text, okMsg){
+  try{ await navigator.clipboard.writeText(text); toast(okMsg); }
+  catch(e){ toast('Copying was blocked. Select the text and copy it by hand.'); }
+}
+$('copyCsv').onclick = () => copy(csv(), 'Backup copied.');
+$('dlCsv').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv()], {type: 'text/csv'}));
+  a.download = 'weigh-ins.csv'; a.click();
+};
+$('importBtn').onclick = () => {
+  let n = 0;
+  for (const line of $('importBox').value.split(/\r?\n/)){
+    const [d, k, f] = line.split(/[,;\t]/); const t = Date.parse(d), kg = parseFloat(k);
+    if (!isFinite(t) || !(kg > 0)) continue;
+    if (entries.some(e => Math.abs(e.t - t) < 1000)) continue;
+    const e = {id: t + '-' + n, t, kg}; if (f && isFinite(parseFloat(f))) e.fat = parseFloat(f);
+    entries.push(e); n++;
+  }
+  store.set('scale.entries.v1', entries); render(); toast(n ? 'Imported ' + n + ' weigh-ins.' : 'No new rows found. Expected: date,kg');
+};
+
+/* ---------- bluetooth ---------- */
+const KNOWN = [0x181d,0x181b,0x180a,0x180f,0xffe0,0xfff0,0xffb0,0xffe5,0xffd0,0xffc0,0xffa0,0xfee7,0xff00,
+  '6e400001-b5a3-f393-e0a9-e50e24dcca9e','49535343-fe7d-4ae5-8fa9-9fafd205e455'];
+function serviceList(){
+  const extra = $('extraUuids').value.split(',').map(s => s.trim().toLowerCase()).filter(Boolean)
+    .map(s => /^[0-9a-f]{4}$/.test(s) ? parseInt(s, 16) : s).filter(s => typeof s === 'number' || /^[0-9a-f-]{36}$/.test(s));
+  return KNOWN.concat(extra);
+}
+$('extraUuids').onchange = () => store.set('scale.extra.v1', $('extraUuids').value);
+const short = u => /^0000[0-9a-f]{4}-0000-1000-8000-00805f9b34fb$/.test(u) ? u.slice(4,8) : u;
+const hex = b => Array.from(b, x => x.toString(16).padStart(2,'0')).join(' ');
+
+let device = null, chars = {}, logLines = [], recent = [];
+function log(s){
+  const t = new Date(); const ts = t.toTimeString().slice(0,8) + '.' + String(t.getMilliseconds()).padStart(3,'0').slice(0,1);
+  logLines.push(ts + ' ' + s); if (logLines.length > 300) logLines.shift();
+  const pre = $('log'); pre.textContent = logLines.join('\n'); pre.scrollTop = pre.scrollHeight;
+}
+function setStatus(state, text){ $('status').dataset.s = state; $('statusText').textContent = text; }
+function hint(text){ $('hint').hidden = !text; $('hint').textContent = text || ''; }
+
+$('connect').onclick = async () => {
+  if (!navigator.bluetooth){ $('noBle').hidden = false; return; }
+  hint('');
+  try{
+    if (!device){
+      setStatus('busy', 'Choose your scale');
+      device = await navigator.bluetooth.requestDevice({acceptAllDevices: true, optionalServices: serviceList()});
+      device.addEventListener('gattserverdisconnected', onDisconnect);
+      log('Chosen device: ' + (device.name || '(no name)'));
+    }
+    await openGatt();
+  }catch(e){
+    log('Error: ' + e.name + ' ' + e.message);
+    if (e.name === 'NotFoundError'){ setStatus('off', 'Not connected'); hint('No scale picked. Step on the scale to wake it, then try again.'); }
+    else { setStatus('off', 'Not connected'); hint('Could not connect (' + e.message + '). Step on the scale to wake it and try again.'); }
+  }
+};
+
+async function openGatt(){
+  setStatus('busy', 'Connecting');
+  const server = await device.gatt.connect();
+  let services = [];
+  try{ services = await server.getPrimaryServices(); }
+  catch(e){
+    for (const u of serviceList()){ try{ services.push(await server.getPrimaryService(u)); }catch(_){} }
+  }
+  chars = {}; let subs = 0;
+  for (const s of services){
+    let cs = []; try{ cs = await s.getCharacteristics(); }catch(e){ log('service ' + short(s.uuid) + ': ' + e.message); continue; }
+    for (const c of cs){
+      const p = c.properties, id = short(c.uuid);
+      const props = ['read','write','writeWithoutResponse','notify','indicate'].filter(k => p[k]).join(',');
+      log('service ' + short(s.uuid) + ' char ' + id + ' [' + props + ']');
+      chars[id] = c;
+      if (p.notify || p.indicate){
+        c.addEventListener('characteristicvaluechanged', ev => onPacket(c.uuid, ev.target.value));
+        try{ await c.startNotifications(); subs++; }catch(e){ log('subscribe ' + id + ' failed: ' + e.message); }
+      }
+    }
+  }
+  setStatus('on', device.name || 'Connected');
+  $('connect').textContent = 'Reconnect';
+  if (!subs){
+    $('rawPanel').open = true;
+    hint('Connected, but this scale exposes nothing the page is allowed to listen to. Open "Raw data and setup", tap Copy log and send it to Claude.');
+  } else hint('Connected. Step on the scale.');
+}
+function onDisconnect(){ setStatus('off', 'Scale went to sleep'); live = null; stepSaved = false; cand = null; render(); log('Disconnected'); }
+
+/* ---------- decoding ---------- */
+let qnFactor = 100, pendingFat = null;
+function onPacket(uuid, dv){
+  const b = new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength), id = short(uuid);
+  log(id + ' [' + b.length + '] ' + hex(b));
+  recent.push({t: Date.now(), id, b: Array.from(b)}); if (recent.length > 400) recent.shift();
+  const r = decode(id, b);
+  if (r && r.fat != null) pendingFat = r.fat;
+  if (r && r.kg != null && r.kg >= 0 && r.kg < 300) onReading(r.kg, r.final);
+}
+function readFmt(b, off, fmt){
+  if (fmt === 'u16le') return off+1 < b.length ? b[off] | b[off+1] << 8 : null;
+  if (fmt === 'u16be') return off+1 < b.length ? b[off] << 8 | b[off+1] : null;
+  if (off+2 >= b.length) return null;
+  if (fmt === 'u24le') return b[off] | b[off+1] << 8 | b[off+2] << 16;
+  if (fmt === 'u24be') return b[off] << 16 | b[off+1] << 8 | b[off+2];
+  if (fmt === 'u18be') return (b[off] << 16 | b[off+1] << 8 | b[off+2]) & 0x3ffff;
+  return null;
+}
+function decode(id, b){
+  if (learned && learned.uuid === id && learned.len === b.length){
+    const v = readFmt(b, learned.off, learned.fmt); if (v != null) return {kg: v / learned.div};
+  }
+  if (id === '2a9d' && b.length >= 3){            // standard Weight Measurement
+    const raw = b[1] | b[2] << 8;
+    return {kg: (b[0] & 1) ? raw * 0.01 * 0.45359237 : raw * 0.005, final: true};
+  }
+  if (id === '2a9c' && b.length >= 4){            // standard Body Composition
+    const fl = b[0] | b[1] << 8, out = {fat: (b[2] | b[3] << 8) / 10};
+    let o = 4; if (fl & 2) o += 7; if (fl & 4) o += 1;
+    for (const bit of [8,16,32,64,128,256,512]) if (fl & bit) o += 2;
+    if ((fl & 1024) && o + 1 < b.length){ const raw = b[o] | b[o+1] << 8; out.kg = (fl & 1) ? raw * 0.01 * 0.45359237 : raw * 0.005; out.final = true; }
+    return out;
+  }
+  if (id === 'ffe1' && b[0] === 0x12 && b.length > 10){ // QN-type scale announces itself
+    qnFactor = b[10] === 1 ? 100 : 10;
+    const cmd = [0x13, 0x09, b[2], 0x01, 0x10, 0x00, 0x00, 0x00]; cmd.push(cmd.reduce((s,x) => s + x, 0) & 0xff);
+    const w = chars['ffe3']; if (w) w.writeValue(new Uint8Array(cmd)).catch(e => log('write ffe3 failed: ' + e.message));
+    return null;
+  }
+  if (id === 'ffe1' && b[0] === 0x10 && b.length >= 6) return {kg: (b[3] << 8 | b[4]) / qnFactor};
+  return null;
+}
+
+let cand = null, stepSaved = false;
+function onReading(kg, final){
+  if (kg < 5){ live = null; stepSaved = false; cand = null; render(); return; }
+  live = kg;
+  if (!cand || Math.abs(cand.kg - kg) > 0.05) cand = {kg, since: Date.now()};
+  if (final) saveLive();
+  render();
+}
+setInterval(() => { if (cand && live != null && !stepSaved && Date.now() - cand.since > 2000) saveLive(); }, 400);
+function saveLive(){
+  if (live == null || stepSaved) return;
+  stepSaved = true; const kg = live; live = null;
+  const e = addEntry(kg, Date.now(), pendingFat); pendingFat = null;
+  toast('Saved ' + f1(kg) + ' kg.', () => { entries = entries.filter(x => x.id !== e.id); store.set('scale.entries.v1', entries); render(); });
+}
+$('saveNow').onclick = () => { stepSaved = false; saveLive(); };
+
+/* ---------- teach the page your scale's format ---------- */
+$('calBtn').onclick = () => {
+  const target = parseFloat($('calKg').value), out = $('calOut');
+  if (!(target > 0)){ out.textContent = 'Type the weight shown on the scale first.'; return; }
+  const since = Date.now() - 90000, hits = {};
+  for (const p of recent){
+    if (p.t < since) continue;
+    for (let off = 0; off < p.b.length - 1; off++){
+      for (const [fmt, divs] of [['u16le',[10,20,100,200]],['u16be',[10,20,100,200]],['u24le',[100,1000]],['u24be',[100,1000]],['u18be',[100,1000]]]){
+        const v = readFmt(p.b, off, fmt); if (v == null || v === 0) continue;
+        for (const div of divs){
+          if (Math.abs(v / div - target) < 0.051){
+            const k = [p.id, p.b.length, off, fmt, div].join('|'); hits[k] = (hits[k] || 0) + 1;
+          }
+        }
+      }
+    }
+  }
+  const best = Object.entries(hits).sort((a,b) => b[1] - a[1] || (+b[0].split('|')[4]) - (+a[0].split('|')[4]))[0];
+  if (!best){ out.textContent = 'Not found in the last 90 seconds of data. Stay on the scale while you tap Find it, or copy the log and send it to Claude.'; return; }
+  const [uuid, len, off, fmt, div] = best[0].split('|');
+  learned = {uuid, len: +len, off: +off, fmt, div: +div}; store.set('scale.decoder.v1', learned);
+  out.textContent = 'Found it (' + uuid + ', byte ' + off + ', ' + fmt + ' ÷ ' + div + ', ' + best[1] + ' matches). Step off and on again to record a weigh-in.';
+  log('Learned format: ' + JSON.stringify(learned));
+};
+$('forget').onclick = () => { learned = null; store.set('scale.decoder.v1', null); $('calOut').textContent = 'Learned format removed.'; };
+$('copyLog').onclick = () => copy(logLines.join('\n') || 'empty', 'Log copied.');
+
+if (!navigator.bluetooth) $('noBle').hidden = false;
+render();
+</script>
+</body>
+</html>
