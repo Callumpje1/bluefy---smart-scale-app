@@ -338,7 +338,8 @@ const KNOWN = [0x181d,0x181b,0x180a,0x180f,0xffe0,0xfff0,0xffb0,0xffe5,0xffd0,0x
 function serviceList(){
   const extra = $('extraUuids').value.split(',').map(s => s.trim().toLowerCase()).filter(Boolean)
     .map(s => /^[0-9a-f]{4}$/.test(s) ? parseInt(s, 16) : s).filter(s => typeof s === 'number' || /^[0-9a-f-]{36}$/.test(s));
-  return KNOWN.concat(extra);
+  // Full-length IDs: some browsers reject the short numeric form.
+  return KNOWN.concat(extra).map(u => typeof u === 'number' ? '0000' + u.toString(16).padStart(4, '0') + '-0000-1000-8000-00805f9b34fb' : u);
 }
 $('extraUuids').onchange = () => store.set('scale.extra.v1', $('extraUuids').value);
 const short = u => /^0000[0-9a-f]{4}-0000-1000-8000-00805f9b34fb$/.test(u) ? u.slice(4,8) : u;
@@ -372,7 +373,30 @@ $('connect').onclick = async () => {
       stage = 'picking the scale';
       setStatus('busy', 'Choose your scale');
       log('Browser: ' + navigator.userAgent);
-      device = await navigator.bluetooth.requestDevice({acceptAllDevices: true, optionalServices: serviceList()});
+      try{
+        if (navigator.bluetooth.getAvailability) log('Bluetooth available: ' + await navigator.bluetooth.getAvailability());
+      }catch(e){ log('Availability check failed: ' + errText(e)); }
+      // Browsers differ in which request they accept. Try several; an instant
+      // rejection means "request refused", a slow one means the list was closed.
+      const sv = serviceList();
+      const tries = [
+        ['all devices', {acceptAllDevices: true, optionalServices: sv}],
+        ['name starts with LG', {filters: [{namePrefix: 'LG'}], optionalServices: sv}],
+        ['name LG1178', {filters: [{name: 'LG1178'}], optionalServices: sv}],
+        ['all devices, no service list', {acceptAllDevices: true}],
+        ['name starts with LG, no service list', {filters: [{namePrefix: 'LG'}]}]
+      ];
+      let lastErr = null;
+      for (const [label, opts] of tries){
+        const t0 = Date.now();
+        try{ device = await navigator.bluetooth.requestDevice(opts); log('Device list opened with: ' + label); break; }
+        catch(e){
+          lastErr = e; const ms = Date.now() - t0;
+          log('Request "' + label + '" rejected after ' + ms + ' ms: ' + errText(e));
+          if (ms > 1500) break;
+        }
+      }
+      if (!device) throw lastErr;
       try{ device.addEventListener('gattserverdisconnected', onDisconnect); }catch(e){ log('No disconnect event: ' + errText(e)); }
       log('Chosen device: ' + (device.name || '(no name)') + ' id ' + device.id);
     }
@@ -385,7 +409,8 @@ $('connect').onclick = async () => {
       device = null;
       hint(/cancel|NotFound/i.test(txt)
         ? 'No scale picked. Step on the scale so its display lights up, then tap Connect and choose LG1178.'
-        : 'The device list failed (' + txt + '). Close the Fitdays app completely, step on the scale and try again.');
+        : 'Bluefy refused to open the device list (' + txt + '). Check that Bluetooth is on and that Bluefy is allowed to use it in iOS Settings. Then open "Raw data and setup", tap Copy log and send it to Claude.');
+      $('rawPanel').open = true;
     } else {
       $('rawPanel').open = true;
       hint('Failed while ' + stage + ' (' + txt + '). Close the Fitdays app completely, step on the scale so the display is lit, and tap Reconnect.');
