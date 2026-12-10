@@ -8,10 +8,11 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-/* Layout idea: one column, the number first, the trend second, the plumbing folded away at the bottom. */
+/* Layout idea: one column. Who, the number, the body, the trend. Plumbing folded away at the bottom. */
 :root{
   --bg:#EEF1F4; --surface:#FFFFFF; --ink:#131A22; --muted:#566270; --line:#D5DBE2;
   --accent:#2447F0; --accent-ink:#FFFFFF; --good:#0E7A53; --warn:#A45A00;
+  --seg-b:#E29A2E; --seg-c:#8C99A8;
   --display:"Bricolage Grotesque","Figtree",ui-sans-serif,sans-serif;
   --body:"Figtree",ui-sans-serif,-apple-system,"Segoe UI",sans-serif;
   --mono:ui-monospace,"SF Mono",Menlo,monospace;
@@ -21,29 +22,34 @@
   color-scheme:dark;
   --bg:#0E1216; --surface:#161C22; --ink:#EAEEF2; --muted:#93A0AD; --line:#2A333D;
   --accent:#8196FF; --accent-ink:#0B1020; --good:#56C99B; --warn:#E5A44B;
+  --seg-b:#E0A650; --seg-c:#66727F;
 }}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:400 16px/1.5 var(--body);-webkit-text-size-adjust:100%}
 main{max-width:560px;margin:0 auto;padding:20px 16px 48px;display:flex;flex-direction:column;gap:16px}
 h1,h2{margin:0;font-family:var(--display);text-wrap:balance}
 h1{font-size:20px;font-weight:700;letter-spacing:-.01em}
 h2{font-size:16px;font-weight:700}
-button,input,textarea{font:inherit;color:inherit}
+p{margin:0}
+button,input,textarea,select{font:inherit;color:inherit}
 button{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--surface);padding:0 16px;font-weight:600;cursor:pointer;transition:transform 120ms var(--ease)}
 button:active{transform:scale(.97)}
 button.primary{background:var(--accent);color:var(--accent-ink);border-color:transparent}
 button.quiet{border-color:transparent;background:transparent;color:var(--muted);padding:0 10px}
-button:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-input,textarea{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--surface);padding:8px 12px;width:100%}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input,textarea,select{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--surface);padding:8px 12px;width:100%}
 label{font-size:14px;color:var(--muted);display:flex;flex-direction:column;gap:6px}
 .card{background:var(--surface);border-radius:20px;padding:20px}
 .muted{color:var(--muted)} .small{font-size:14px}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.between{justify-content:space-between}
+.stack{display:flex;flex-direction:column;gap:12px}
 .num{font-variant-numeric:tabular-nums}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
-/* header */
 header{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .status{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--muted)}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--line)}
@@ -51,8 +57,13 @@ header{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .status[data-s="busy"] .dot{background:var(--warn);animation:pulse 1s infinite alternate}
 @keyframes pulse{to{opacity:.3}}
 
-/* reading */
-.reading{display:flex;flex-direction:column;gap:14px}
+.tabs{display:flex;gap:4px;background:var(--bg);border-radius:12px;padding:4px}
+.tabs button{white-space:nowrap;min-height:36px;border:0;background:transparent;border-radius:9px;padding:0 12px;font-size:14px;color:var(--muted);flex:1}
+.tabs button[aria-pressed="true"]{background:var(--surface);color:var(--ink)}
+.who{background:var(--surface);padding:6px;border-radius:16px}
+.who button{min-height:44px;font-size:16px}
+.who button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+
 .big{font-family:var(--display);font-weight:700;font-size:clamp(72px,24vw,112px);line-height:.95;letter-spacing:-.04em}
 .big small{font-size:.26em;font-weight:500;letter-spacing:0;color:var(--muted);margin-left:.2em}
 .big.live{color:var(--accent)}
@@ -62,31 +73,52 @@ header{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .down{color:var(--good)} .up{color:var(--warn)}
 .notice{border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:14px}
 
-/* chart */
-.tabs{display:flex;gap:4px;background:var(--bg);border-radius:12px;padding:4px}
-.tabs button{min-height:36px;border:0;background:transparent;border-radius:9px;padding:0 12px;font-size:14px;color:var(--muted)}
-.tabs button[aria-pressed="true"]{background:var(--surface);color:var(--ink)}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+@media (max-width:420px){.tiles{grid-template-columns:repeat(2,1fr)}}
+.tile{background:var(--bg);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.tile b{font-family:var(--display);font-size:24px;font-weight:700;letter-spacing:-.02em;line-height:1.1}
+.tile b small{font-size:14px;font-weight:500;color:var(--muted);font-family:var(--body);letter-spacing:0}
+.tile svg{margin-top:4px}
+.spark{fill:none;stroke:var(--accent);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+.bar{display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--bg)}
+.bar span{display:block;height:100%}
+.sa{background:var(--accent)} .sb{background:var(--seg-b)} .sc{background:var(--seg-c)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:14px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.band{position:relative;padding-top:14px}
+.band .bar span{border-right:2px solid var(--surface)}
+.band .bar span:last-child{border-right:0}
+.band .pin{position:absolute;top:0;width:0;height:0;border:7px solid transparent;border-top-color:var(--ink);transform:translateX(-7px)}
+.ticks{display:flex;font-size:12px;color:var(--muted);margin-top:4px}
+.balance{position:relative}
+.balance::after{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;width:2px;background:var(--ink)}
+
 svg{display:block;width:100%;height:auto}
 .grid{stroke:var(--line);stroke-width:1}
 .axis{fill:var(--muted);font:12px var(--body)}
+.val{fill:var(--ink);font:600 12px var(--body)}
 .raw{fill:var(--muted);opacity:.45}
 .avg{fill:none;stroke:var(--accent);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
 .area{fill:var(--accent);opacity:.08}
 .end{fill:var(--accent);stroke:var(--surface);stroke-width:3}
+.goal{stroke:var(--good);stroke-width:1.5;stroke-dasharray:5 5}
+.goalt{fill:var(--good);font:600 12px var(--body)}
+.wk{fill:var(--accent)} .wk.dn{fill:var(--good)} .wk.upc{fill:var(--warn)}
 
-/* history */
 ul{list-style:none;margin:0;padding:0}
-li.entry{display:grid;grid-template-columns:1fr auto auto 44px;align-items:center;gap:10px;padding:6px 0;border-top:1px solid var(--line)}
+li.entry{display:grid;grid-template-columns:1fr auto 44px 44px;align-items:center;gap:6px;padding:6px 0;border-top:1px solid var(--line)}
 li.entry:first-child{border-top:0}
-li.entry .kg{font-weight:600}
+li.entry .kg{font-weight:600;text-align:right}
+li.entry .sub{display:block;font-size:12px;color:var(--muted)}
 details>summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center;list-style:none}
 details>summary::-webkit-details-marker{display:none}
 details>summary::after{content:"+";margin-left:auto;color:var(--muted);font-size:20px}
-details[open]>summary::after{content:"–"}
-.stack{display:flex;flex-direction:column;gap:12px}
+details[open]>summary::after{content:"\2013"}
+details+details{border-top:1px solid var(--line)}
 pre{margin:0;font:12px/1.5 var(--mono);background:var(--bg);border-radius:12px;padding:12px;max-height:260px;overflow:auto;white-space:pre-wrap;word-break:break-all}
-#toast{position:fixed;left:16px;right:16px;bottom:16px;max-width:528px;margin:0 auto;background:var(--ink);color:var(--bg);border-radius:14px;padding:8px 8px 8px 16px;display:none;align-items:center;justify-content:space-between;gap:12px}
-#toast button{background:transparent;border-color:transparent;color:inherit;text-decoration:underline}
+#toast{position:fixed;left:16px;right:16px;bottom:16px;max-width:528px;margin:0 auto;background:var(--ink);color:var(--bg);border-radius:14px;padding:8px 8px 8px 16px;display:none;align-items:center;justify-content:space-between;gap:12px;z-index:5}
+#toast button{background:transparent;border-color:transparent;color:inherit;text-decoration:underline;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -96,35 +128,49 @@ pre{margin:0;font:12px/1.5 var(--mono);background:var(--bg);border-radius:12px;p
     <span class="status" id="status" data-s="off"><span class="dot"></span><span id="statusText">Not connected</span></span>
   </header>
 
-  <section class="card reading" aria-live="polite">
+  <div class="tabs who" id="who" role="group" aria-label="Who is weighing"></div>
+
+  <section class="card stack" aria-live="polite">
     <div>
-      <div class="big num" id="big">–<small>kg</small></div>
-      <div class="muted small" id="bigNote">No weigh-ins yet. Step on the scale, then connect.</div>
+      <div class="big num" id="big">&ndash;<small>kg</small></div>
+      <div class="muted small" id="bigNote"></div>
     </div>
+    <div class="stack" id="liveBal" hidden></div>
     <div class="deltas num" id="deltas" hidden>
-      <div><span class="muted small">vs 7 days ago</span><b id="d7">–</b></div>
-      <div><span class="muted small">vs 30 days ago</span><b id="d30">–</b></div>
-      <div><span class="muted small">7-day average</span><b id="avg7">–</b></div>
+      <div><span class="muted small">vs 7 days ago</span><b id="d7">&ndash;</b></div>
+      <div><span class="muted small">vs 30 days ago</span><b id="d30">&ndash;</b></div>
+      <div><span class="muted small">7-day average</span><b id="avg7">&ndash;</b></div>
     </div>
-    <div class="row">
-      <button class="primary" id="connect">Connect scale</button>
-      <button id="saveNow" hidden>Save this reading</button>
-    </div>
+    <div id="goalBox" class="stack" hidden></div>
+    <div class="row"><button class="primary" id="connect">Connect scale</button></div>
     <div class="notice" id="noBle" hidden>This browser can't use Bluetooth. Open this page in Bluefy on your iPhone. You can still add weights by hand below.</div>
     <div class="notice" id="hint" hidden></div>
   </section>
 
   <section class="card stack">
-    <div class="row" style="justify-content:space-between">
-      <h2>Trend</h2>
-      <div class="tabs" role="group" aria-label="Chart range">
-        <button data-range="30" aria-pressed="true">30 days</button>
-        <button data-range="90" aria-pressed="false">90 days</button>
-        <button data-range="0" aria-pressed="false">All</button>
+    <h2>Body</h2>
+    <div class="tiles num" id="tiles"></div>
+    <div id="bodyGraphics" class="stack"></div>
+    <p class="muted small" id="bodyNote"></p>
+  </section>
+
+  <section class="card stack">
+    <div class="row between"><h2>Trend</h2>
+      <div class="tabs" id="rangeTabs" role="group" aria-label="Chart range">
+        <button data-v="30">30 d</button><button data-v="90">90 d</button><button data-v="0">All</button>
       </div>
     </div>
+    <div class="tabs" id="metricTabs" role="group" aria-label="What to chart">
+      <button data-v="kg">Weight</button><button data-v="fat">Body fat</button><button data-v="bal">Balance</button>
+    </div>
     <div id="chart"></div>
-    <div class="muted small">Line is your 7-day average. Dots are single weigh-ins.</div>
+    <div class="muted small">Line is the 7-day average. Dots are single weigh-ins.</div>
+  </section>
+
+  <section class="card stack">
+    <h2>Week by week</h2>
+    <div id="weekly"></div>
+    <div class="muted small">Change in average weight compared with the week before.</div>
   </section>
 
   <section class="card stack">
@@ -138,416 +184,554 @@ pre{margin:0;font:12px/1.5 var(--mono);background:var(--bg);border-radius:12px;p
         <button class="primary" type="submit">Add weight</button>
       </form>
     </details>
-    <details>
-      <summary>Backup</summary>
-      <div class="stack">
-        <p class="muted small" style="margin:0">Weigh-ins are stored in this browser only. Copy a backup now and then.</p>
-        <div class="row"><button id="copyCsv">Copy as CSV</button><button id="dlCsv">Download CSV</button></div>
-        <label for="importBox">Paste a CSV backup to restore<textarea id="importBox" rows="3" placeholder="date,kg,fat"></textarea></label>
-        <button id="importBtn">Import pasted CSV</button>
-      </div>
-    </details>
   </section>
 
   <section class="card">
+    <details id="profilePanel">
+      <summary>Profile</summary>
+      <form class="stack" id="profileForm">
+        <label for="pName">Name<input id="pName" maxlength="20"></label>
+        <div class="two">
+          <label for="pH">Height (cm)<input id="pH" type="number" inputmode="numeric" min="80" max="230"></label>
+          <label for="pBy">Birth year<input id="pBy" type="number" inputmode="numeric" min="1920" max="2026"></label>
+        </div>
+        <div class="two">
+          <label for="pSex">Sex (for body estimates)<select id="pSex"><option value="">Not set</option><option value="f">Female</option><option value="m">Male</option></select></label>
+          <label for="pGoal">Goal weight (kg, optional)<input id="pGoal" type="number" inputmode="decimal" step="0.1" min="20" max="250"></label>
+        </div>
+        <button class="primary" type="submit">Save profile</button>
+      </form>
+    </details>
+    <details id="syncPanel">
+      <summary>Storage and sync</summary>
+      <div class="stack">
+        <p class="small" id="storeState"></p>
+        <p class="muted small">Without sync, weigh-ins live only in this browser and iOS can clear them. With sync, they are also kept in a private GitHub repo of yours and shared between phones.</p>
+        <label for="syncRepo">Private repo (owner/name)<input id="syncRepo" placeholder="Callumpje1/scale-data" autocapitalize="off" autocomplete="off"></label>
+        <label for="syncToken">Access token for that repo (Contents: read and write)<input id="syncToken" type="password" autocomplete="off"></label>
+        <div class="row"><button class="primary" id="syncSave">Save and sync now</button><button class="quiet" id="syncOff">Turn sync off</button></div>
+        <p class="small" id="syncState"></p>
+        <div class="row"><button id="copyCsv">Copy as CSV</button><button id="dlCsv">Download CSV</button></div>
+        <label for="importBox">Paste a CSV backup to restore<textarea id="importBox" rows="3" placeholder="date,profile,kg,balance_raw,impedance_raw"></textarea></label>
+        <button id="importBtn">Import pasted CSV</button>
+      </div>
+    </details>
     <details id="rawPanel">
       <summary>Raw data and setup</summary>
       <div class="stack">
-        <p class="muted small" style="margin:0">If the big number stays empty while you stand on the scale: type what the scale's display shows and the page will look for it in the data.</p>
-        <div class="row">
-          <label for="calKg" style="flex:1;min-width:140px">Scale display says (kg)<input id="calKg" type="number" inputmode="decimal" step="0.05"></label>
-          <button id="calBtn" style="align-self:flex-end">Find it</button>
-        </div>
-        <div class="small" id="calOut"></div>
-        <label for="extraUuids">Extra service IDs, comma separated (only if nothing shows up in the log)<input id="extraUuids" placeholder="ffb0, 6e400001-b5a3-f393-e0a9-e50e24dcca9e"></label>
-        <div class="row"><button id="copyLog">Copy log</button><button class="quiet" id="forget">Forget learned format</button></div>
+        <label for="modeSel">The scale's second value is<select id="modeSel"><option value="balance">Left/right balance</option><option value="impedance">Body resistance (impedance)</option></select></label>
+        <label style="flex-direction:row;align-items:center;gap:10px"><input id="flip" type="checkbox" style="width:22px;min-height:22px"> Swap left and right in balance</label>
+        <div class="row"><button id="copyLog">Copy log</button></div>
         <pre id="log" aria-label="Bluetooth log">Nothing received yet.</pre>
       </div>
     </details>
   </section>
 </main>
-<div id="toast" role="status"><span id="toastText"></span><button id="toastUndo">Undo</button></div>
+<div id="toast" role="status"><span id="toastText"></span><button id="toastAct"></button></div>
 
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
 const DAY = 864e5;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+/* ---------- storage: localStorage + IndexedDB copy + optional GitHub sync ---------- */
+let storageOk = true;
 const store = {
   get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } },
-  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){ storageOk = false; } }
 };
-let entries = store.get('scale.entries.v1', []);      // {id,t,kg,fat?}
-let learned = store.get('scale.decoder.v1', null);    // {uuid,len,off,fmt,div}
+const idb = {
+  open(){ return new Promise((res, rej) => { const r = indexedDB.open('weigh-in', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); },
+  async set(v){ try{ const db = await this.open(); db.transaction('kv', 'readwrite').objectStore('kv').put(v, 'data'); }catch(e){} },
+  async get(){ try{ const db = await this.open(); return await new Promise(res => { const q = db.transaction('kv').objectStore('kv').get('data');
+    q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); }); }catch(e){ return null; } }
+};
+const DEFAULT_PROFILES = [{id:'callum', name:'Callum', u:0}, {id:'bette', name:'Bette', u:0}];
+let profiles = store.get('scale.profiles.v1', null) || DEFAULT_PROFILES;
+let entries = store.get('scale.entries.v1', []);   // {id,t,kg,p,u,c?,z?}  c = second value raw, z = third value raw
+let deleted = store.get('scale.deleted.v1', {});   // id -> time deleted
+let active = store.get('scale.active.v1', profiles[0].id);
 let range = store.get('scale.range.v1', 30);
-$('extraUuids').value = store.get('scale.extra.v1', '');
+let metric = store.get('scale.metric.v1', 'kg');
+let mode = store.get('scale.mode.v1', 'balance');
+let flip = store.get('scale.flip.v1', false);
+let syncCfg = store.get('scale.sync.v1', {repo:'', token:'', last:0});
+if (!profiles.some(p => p.id === active)) active = profiles[0].id;
+for (const e of entries){ if (!e.p) e.p = profiles[0].id; if (!e.u) e.u = e.t; }
 
-/* ---------- formatting ---------- */
+function saveData(skipSync){
+  store.set('scale.entries.v1', entries); store.set('scale.deleted.v1', deleted); store.set('scale.profiles.v1', profiles);
+  idb.set({entries, deleted, profiles, saved: Date.now()});
+  // read back to be sure the write really landed
+  const back = store.get('scale.entries.v1', null);
+  storageOk = Array.isArray(back) && back.length === entries.length;
+  renderStore();
+  if (!skipSync) syncSoon();
+}
+function mergeData(r){
+  if (!r) return;
+  for (const [id, t] of Object.entries(r.deleted || {})) deleted[id] = Math.max(deleted[id] || 0, t);
+  const map = new Map(entries.map(e => [e.id, e]));
+  for (const e of r.entries || []){ const l = map.get(e.id); if (!l || (e.u || 0) > (l.u || 0)) map.set(e.id, e); }
+  entries = [...map.values()].filter(e => !(deleted[e.id] >= (e.u || 0)));
+  for (const p of r.profiles || []){
+    const i = profiles.findIndex(x => x.id === p.id);
+    if (i < 0) profiles.push(p); else if ((p.u || 0) > (profiles[i].u || 0)) profiles[i] = p;
+  }
+}
+const payload = () => ({v: 1, profiles, deleted,
+  entries: entries.slice().sort((a,b) => a.t - b.t || (a.id < b.id ? -1 : 1))});
+
+/* GitHub sync: one JSON file in a private repo */
+const SYNC_FILE = 'weigh-ins.json';
+const b64e = s => btoa(unescape(encodeURIComponent(s)));
+const b64d = s => decodeURIComponent(escape(atob(s.replace(/\s/g, ''))));
+let syncTimer = null, syncing = false, syncMsg = '';
+function syncSoon(){ if (!syncCfg.repo || !syncCfg.token) return; clearTimeout(syncTimer); syncTimer = setTimeout(sync, 1500); }
+async function gh(method, body){
+  const url = 'https://api.github.com/repos/' + syncCfg.repo + '/contents/' + SYNC_FILE + (method === 'GET' ? '?t=' + Date.now() : '');
+  return fetch(url, {method, cache: 'no-store', body: body ? JSON.stringify(body) : undefined,
+    headers: {'Accept': 'application/vnd.github+json', 'Authorization': 'Bearer ' + syncCfg.token}});
+}
+async function sync(attempt){
+  if (!syncCfg.repo || !syncCfg.token || syncing) return;
+  syncing = true; syncMsg = 'Syncing'; renderStore();
+  try{
+    const r = await gh('GET'); let sha, remoteText = '';
+    if (r.status === 200){
+      const j = await r.json(); sha = j.sha; remoteText = b64d(j.content || '');
+      const before = JSON.stringify(payload());
+      try{ mergeData(JSON.parse(remoteText)); }catch(e){ throw new Error('the file in the repo is not valid JSON'); }
+      if (JSON.stringify(payload()) !== before){ saveData(true); render(); }
+    } else if (r.status === 401 || r.status === 403){ throw new Error('GitHub refused the token (' + r.status + ')');
+    } else if (r.status !== 404){ throw new Error('GitHub answered ' + r.status + '. Check the repo name.'); }
+    const mine = JSON.stringify(payload(), null, 1);
+    if (mine !== remoteText){
+      const w = await gh('PUT', {message: 'Update weigh-ins', content: b64e(mine), sha});
+      if (w.status === 409 || w.status === 422){ syncing = false; if (!attempt) return sync(1); throw new Error('the file changed while saving'); }
+      if (w.status === 404) throw new Error('repo not found, or the token cannot write to it');
+      if (!w.ok) throw new Error('GitHub answered ' + w.status + ' while saving');
+    }
+    syncCfg.last = Date.now(); store.set('scale.sync.v1', syncCfg); syncMsg = '';
+  }catch(e){ syncMsg = 'Sync failed: ' + (e.message || e); }
+  syncing = false; renderStore();
+}
+function renderStore(){
+  $('storeState').textContent = storageOk
+    ? entries.length + ' weigh-ins saved in this browser.'
+    : 'This browser is not saving data. Check private mode or free space, and copy a CSV backup now.';
+  const on = syncCfg.repo && syncCfg.token;
+  $('syncState').textContent = !on ? 'Sync is off.' : syncMsg ? syncMsg + (syncing ? '…' : '')
+    : syncCfg.last ? 'Synced with ' + syncCfg.repo + ' at ' + new Date(syncCfg.last).toLocaleTimeString(undefined, {hour:'2-digit', minute:'2-digit'}) + '.' : 'Sync is on, not run yet.';
+}
+
+/* ---------- formatting and numbers ---------- */
 const f1 = n => n.toFixed(1);
-const signed = n => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n).toFixed(1);
+const signed = n => (n > 0.04 ? '+' : n < -0.04 ? '−' : '') + Math.abs(n).toFixed(1);
 const dShort = t => new Date(t).toLocaleDateString(undefined, {day:'numeric', month:'short'});
 const dLong = t => new Date(t).toLocaleString(undefined, {weekday:'short', day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'});
-
-/* ---------- data ---------- */
-function sorted(){ return entries.slice().sort((a,b) => a.t - b.t); }
-function avgAt(list, t){
-  const w = list.filter(e => e.t <= t && e.t > t - 7*DAY);
-  return w.length ? w.reduce((s,e) => s + e.kg, 0) / w.length : null;
-}
+const prof = () => profiles.find(p => p.id === active) || profiles[0];
+const other = () => profiles.find(p => p.id !== active);
+const mine = () => entries.filter(e => e.p === active).sort((a,b) => a.t - b.t);
+function avgAt(pts, t){ const w = pts.filter(p => p.t <= t && p.t > t - 7*DAY); return w.length ? w.reduce((s,p) => s + p.v, 0) / w.length : null; }
 function atOrBefore(list, t){ let r = null; for (const e of list) if (e.t <= t) r = e; return r; }
-function addEntry(kg, t, fat){
-  const e = {id: Date.now() + '-' + Math.random().toString(36).slice(2,7), t: t || Date.now(), kg: Math.round(kg*100)/100};
-  if (fat != null) e.fat = fat;
-  entries.push(e); store.set('scale.entries.v1', entries); render(); return e;
+
+// Everything derived from one weigh-in. Body values are estimates from a general formula.
+function derive(e, p){
+  const d = {kg: e.kg};
+  const imp = mode === 'impedance' ? (e.c ? e.c / 10 : null) : (e.z ? (e.z > 2000 ? e.z / 10 : e.z) : null);
+  if (mode === 'balance' && e.c){ const l = e.c / 100; if (l > 5 && l < 95) d.bal = flip ? 100 - l : l; }
+  const h = +p.h || 0, age = p.by ? new Date(e.t).getFullYear() - p.by : 0, fem = p.sex === 'f';
+  if (h) d.bmi = e.kg / Math.pow(h / 100, 2);
+  if (h && age && p.sex) d.bmr = 10 * e.kg + 6.25 * h - 5 * age + (fem ? -161 : 5);
+  if (imp && h && age && p.sex){
+    const lbm = (h * 9.058 / 100) * (h / 100) + e.kg * 0.32 + 12.226 - imp * 0.0068 - age * 0.0542;
+    const sub = fem ? (age <= 49 ? 9.25 : 7.25) : 0.8;
+    let co = 1;
+    if (!fem && e.kg < 61) co = 0.98;
+    else if (fem && e.kg > 60) co = 0.96 * (h > 160 ? 1.03 : 1);
+    else if (fem && e.kg < 50) co = 1.02 * (h > 160 ? 1.03 : 1);
+    d.fat = clamp((1 - ((lbm - sub) * co) / e.kg) * 100, 5, 75);
+    let w = (100 - d.fat) * 0.7; d.water = w * (w < 50 ? 1.02 : 0.98);
+    let bone = lbm * 0.05158 - (fem ? 0.245691014 : 0.18016894); bone += bone > 2.2 ? 0.1 : -0.1; d.bone = clamp(bone, 0.5, 8);
+    d.muscle = e.kg - e.kg * d.fat / 100 - d.bone;
+    d.imp = imp;
+  }
+  return d;
 }
 
 /* ---------- render ---------- */
-let live = null; // current reading from the scale
+let live = null, liveBal = null, stepNote = '', showAll = false;
 function render(){
-  const list = sorted(), last = list[list.length-1];
+  const p = prof(), list = mine(), last = list[list.length - 1];
+  // who
+  $('who').innerHTML = profiles.map(x => '<button data-id="' + esc(x.id) + '" aria-pressed="' + (x.id === active) + '">' + esc(x.name) + '</button>').join('');
+  $('who').querySelectorAll('button').forEach(b => b.onclick = () => { active = b.dataset.id; store.set('scale.active.v1', active); fillProfile(); render(); });
+  // number
   const big = $('big');
-  if (live != null){
-    big.innerHTML = f1(live) + '<small>kg</small>'; big.classList.add('live');
-    $('bigNote').textContent = 'Reading from the scale. Stand still.';
-  } else if (last){
-    big.innerHTML = f1(last.kg) + '<small>kg</small>'; big.classList.remove('live');
-    $('bigNote').textContent = 'Last weigh-in: ' + dLong(last.t) + (last.fat != null ? ' · ' + f1(last.fat) + '% body fat' : '');
-  } else {
-    big.innerHTML = '–<small>kg</small>'; big.classList.remove('live');
-    $('bigNote').textContent = 'No weigh-ins yet. Step on the scale, then connect.';
-  }
-  $('saveNow').hidden = live == null;
+  if (live != null){ big.innerHTML = f1(live) + '<small>kg</small>'; big.classList.add('live'); }
+  else { big.innerHTML = (last ? f1(last.kg) : '–') + '<small>kg</small>'; big.classList.remove('live'); }
+  $('bigNote').textContent = stepNote || (last ? 'Last weigh-in: ' + dLong(last.t) : 'No weigh-ins for ' + p.name + ' yet. Step on the scale, then connect.');
+  const lb = $('liveBal'); lb.hidden = liveBal == null;
+  if (liveBal != null) lb.innerHTML = balanceBar(flip ? 100 - liveBal : liveBal);
   $('deltas').hidden = !last;
   if (last){
+    const pts = list.map(e => ({t: e.t, v: e.kg}));
     const set = (el, days) => {
-      const ref = atOrBefore(list, last.t - days*DAY);
-      el.className = '';
+      const ref = atOrBefore(list, last.t - days * DAY); el.className = '';
       if (!ref){ el.textContent = '–'; return; }
       const d = last.kg - ref.kg; el.textContent = signed(d) + ' kg';
       el.className = d < -0.04 ? 'down' : d > 0.04 ? 'up' : '';
     };
     set($('d7'), 7); set($('d30'), 30);
-    $('avg7').textContent = f1(avgAt(list, last.t)) + ' kg';
+    $('avg7').textContent = f1(avgAt(pts, last.t)) + ' kg';
   }
-  renderChart(list); renderHistory(list);
+  renderGoal(p, list); renderBody(p, list); renderChart(p, list); renderWeekly(p, list); renderHistory(p, list); renderStore();
 }
 
-function renderChart(list){
-  const box = $('chart');
-  const now = Date.now();
-  const pts = range ? list.filter(e => e.t >= now - range*DAY) : list;
-  if (!pts.length){ box.innerHTML = '<p class="muted small" style="margin:24px 0">No weigh-ins in this period.</p>'; return; }
-  const W = 600, H = 230, L = 44, R = 14, T = 14, B = 28;
-  const avg = pts.map(e => ({t: e.t, kg: avgAt(list, e.t)}));
-  const all = pts.map(e => e.kg).concat(avg.map(a => a.kg));
-  let lo = Math.floor((Math.min(...all) - 0.3) * 2) / 2, hi = Math.ceil((Math.max(...all) + 0.3) * 2) / 2;
+function renderGoal(p, list){
+  const box = $('goalBox'), goal = +p.goal || 0;
+  if (!goal || !list.length){ box.hidden = true; return; }
+  const start = list[0].kg, now = list[list.length - 1].kg, total = start - goal;
+  const pct = total === 0 ? 1 : clamp((start - now) / total, 0, 1);
+  const left = Math.abs(now - goal);
+  box.hidden = false;
+  box.innerHTML = '<div class="row between small num"><span class="muted">Start ' + f1(start) + '</span><b>' +
+    (left < 0.05 ? 'Goal reached' : f1(left) + ' kg to go') + '</b><span class="muted">Goal ' + f1(goal) + '</span></div>' +
+    '<div class="bar" role="img" aria-label="' + Math.round(pct * 100) + ' percent of the way to the goal"><span class="sa" style="width:' + (pct * 100).toFixed(1) + '%"></span></div>';
+}
+
+function spark(vals){
+  if (vals.length < 2) return '';
+  const v = vals.slice(-14), lo = Math.min(...v), hi = Math.max(...v), sp = hi - lo || 1;
+  const pts = v.map((x, i) => (2 + i / (v.length - 1) * 68).toFixed(1) + ',' + (20 - (x - lo) / sp * 16).toFixed(1)).join(' ');
+  return '<svg viewBox="0 0 72 24" aria-hidden="true" style="width:72px"><polyline class="spark" points="' + pts + '"/></svg>';
+}
+function balanceBar(left){
+  return '<div class="row between small num"><span>Left ' + f1(left) + '%</span><span>Right ' + f1(100 - left) + '%</span></div>' +
+    '<div class="balance"><div class="bar" role="img" aria-label="Left ' + f1(left) + ' percent, right ' + f1(100 - left) + ' percent">' +
+    '<span class="sa" style="width:' + left.toFixed(1) + '%"></span><span class="sc" style="width:' + (100 - left).toFixed(1) + '%"></span></div></div>';
+}
+function renderBody(p, list){
+  const ds = list.map(e => derive(e, p)), d = ds[ds.length - 1] || {};
+  const defs = [['bmi','BMI','',f1],['fat','Body fat','%',f1],['water','Body water','%',f1],['muscle','Muscle','kg',f1],['bone','Bone','kg',f1],['bmr','Resting burn','kcal',Math.round]];
+  $('tiles').innerHTML = defs.map(([k, label, unit, fmt]) => {
+    const has = d[k] != null;
+    return '<div class="tile"><span class="muted small">' + label + '</span><b>' + (has ? fmt(d[k]) : '–') +
+      (has && unit ? ' <small>' + unit + '</small>' : '') + '</b>' + spark(ds.filter(x => x[k] != null).map(x => x[k])) + '</div>';
+  }).join('');
+  let g = '';
+  if (d.bmi != null){
+    const pos = clamp((d.bmi - 15) / 25 * 100, 0, 100);
+    g += '<div class="stack" style="gap:6px"><div class="small muted">BMI ' + f1(d.bmi) + ' on the 15 to 40 scale</div><div class="band"><i class="pin" style="left:' + pos.toFixed(1) + '%"></i>' +
+      '<div class="bar"><span class="sc" style="width:14%"></span><span class="sa" style="width:26%"></span><span class="sb" style="width:20%"></span><span class="sc" style="width:40%"></span></div>' +
+      '<div class="ticks num"><span style="width:14%">15</span><span style="width:26%">18.5</span><span style="width:20%">25</span><span style="width:40%">30</span></div></div></div>';
+  }
+  if (d.fat != null){
+    const fk = d.kg * d.fat / 100, pc = x => (x / d.kg * 100).toFixed(1);
+    g += '<div class="stack" style="gap:6px"><div class="small muted">What the weight is made of (estimate)</div>' +
+      '<div class="bar" role="img" aria-label="Muscle ' + f1(d.muscle) + ' kg, fat ' + f1(fk) + ' kg, bone ' + f1(d.bone) + ' kg">' +
+      '<span class="sa" style="width:' + pc(d.muscle) + '%"></span><span class="sb" style="width:' + pc(fk) + '%"></span><span class="sc" style="width:' + pc(d.bone) + '%"></span></div>' +
+      '<div class="legend num"><span><i class="sa"></i>Muscle ' + f1(d.muscle) + ' kg</span><span><i class="sb"></i>Fat ' + f1(fk) + ' kg</span><span><i class="sc"></i>Bone ' + f1(d.bone) + ' kg</span></div></div>';
+  }
+  if (d.bal != null) g += '<div class="stack" style="gap:6px"><div class="small muted">How you stood on the scale</div>' + balanceBar(d.bal) + '</div>';
+  $('bodyGraphics').innerHTML = g;
+  const ready = p.h && p.by && p.sex;
+  $('bodyNote').textContent = !list.length ? 'Body values appear after the first weigh-in.'
+    : !ready ? 'Add height, birth year and sex under Profile to see BMI and body estimates.'
+    : d.fat == null ? 'This weigh-in has no body reading. Stand barefoot and stay on until the page says you can step off.'
+    : 'Body fat, water, muscle and bone are estimates from a general formula. They will differ from Fitdays.';
+}
+
+function renderChart(p, list){
+  const box = $('chart'), now = Date.now();
+  let pts = list.map(e => ({t: e.t, v: derive(e, p)[metric]})).filter(x => x.v != null);
+  const all = pts; if (range) pts = pts.filter(x => x.t >= now - range * DAY);
+  if (!pts.length){ box.innerHTML = '<p class="muted small" style="margin:24px 0">Nothing to chart for this period yet.</p>'; return; }
+  const unit = metric === 'kg' ? 'kg' : '%', goal = metric === 'kg' && +p.goal ? +p.goal : null;
+  const W = 360, H = 210, L = 40, R = 10, T = 12, B = 26;
+  const avg = pts.map(x => ({t: x.t, v: avgAt(all, x.t)}));
+  const vals = pts.map(x => x.v).concat(avg.map(a => a.v), goal ? [goal] : []);
+  let lo = Math.floor((Math.min(...vals) - 0.3) * 2) / 2, hi = Math.ceil((Math.max(...vals) + 0.3) * 2) / 2;
   if (hi - lo < 1){ hi += 0.5; lo -= 0.5; }
-  const t0 = pts[0].t, t1 = pts[pts.length-1].t, span = Math.max(t1 - t0, 1);
+  const t0 = pts[0].t, t1 = pts[pts.length - 1].t, span = Math.max(t1 - t0, 1);
   const x = t => pts.length === 1 ? (L + W - R) / 2 : L + (t - t0) / span * (W - L - R);
   const y = k => T + (hi - k) / (hi - lo) * (H - T - B);
-  let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Weight from ' + dShort(t0) + ' to ' + dShort(t1) + ', between ' + f1(lo) + ' and ' + f1(hi) + ' kg">';
+  let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + (metric === 'kg' ? 'Weight' : metric === 'fat' ? 'Body fat' : 'Balance, left side') +
+    ' from ' + dShort(t0) + ' to ' + dShort(t1) + ', between ' + f1(lo) + ' and ' + f1(hi) + ' ' + unit + '">';
   for (let i = 0; i <= 2; i++){
     const k = lo + (hi - lo) * i / 2;
-    s += '<line class="grid" x1="' + L + '" x2="' + (W-R) + '" y1="' + y(k) + '" y2="' + y(k) + '"/>';
-    s += '<text class="axis" x="' + (L-8) + '" y="' + (y(k)+4) + '" text-anchor="end">' + f1(k) + '</text>';
+    s += '<line class="grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(k) + '" y2="' + y(k) + '"/><text class="axis" x="' + (L - 8) + '" y="' + (y(k) + 4) + '" text-anchor="end">' + f1(k) + '</text>';
   }
-  const path = avg.map((a,i) => (i ? 'L' : 'M') + x(a.t).toFixed(1) + ' ' + y(a.kg).toFixed(1)).join(' ');
-  if (avg.length > 1){
-    s += '<path class="area" d="' + path + ' L' + x(t1).toFixed(1) + ' ' + (H-B) + ' L' + x(t0).toFixed(1) + ' ' + (H-B) + ' Z"/>';
-    s += '<path class="avg" d="' + path + '"/>';
-  }
-  for (const e of pts) s += '<circle class="raw" r="3" cx="' + x(e.t).toFixed(1) + '" cy="' + y(e.kg).toFixed(1) + '"/>';
-  const end = avg[avg.length-1];
-  s += '<circle class="end" r="6" cx="' + x(end.t).toFixed(1) + '" cy="' + y(end.kg).toFixed(1) + '"/>';
-  s += '<text class="axis" x="' + L + '" y="' + (H-6) + '">' + dShort(t0) + '</text>';
-  if (pts.length > 1) s += '<text class="axis" x="' + (W-R) + '" y="' + (H-6) + '" text-anchor="end">' + dShort(t1) + '</text>';
+  if (goal) s += '<line class="goal" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(goal) + '" y2="' + y(goal) + '"/><text class="goalt" x="' + (W - R) + '" y="' + (y(goal) - 6) + '" text-anchor="end">Goal ' + f1(goal) + '</text>';
+  const path = avg.map((a, i) => (i ? 'L' : 'M') + x(a.t).toFixed(1) + ' ' + y(a.v).toFixed(1)).join(' ');
+  if (avg.length > 1) s += '<path class="area" d="' + path + ' L' + x(t1).toFixed(1) + ' ' + (H - B) + ' L' + x(t0).toFixed(1) + ' ' + (H - B) + ' Z"/><path class="avg" d="' + path + '"/>';
+  for (const q of pts) s += '<circle class="raw" r="3" cx="' + x(q.t).toFixed(1) + '" cy="' + y(q.v).toFixed(1) + '"/>';
+  const end = avg[avg.length - 1];
+  s += '<circle class="end" r="5" cx="' + x(end.t).toFixed(1) + '" cy="' + y(end.v).toFixed(1) + '"/><text class="axis" x="' + L + '" y="' + (H - 6) + '">' + dShort(t0) + '</text>';
+  if (pts.length > 1) s += '<text class="axis" x="' + (W - R) + '" y="' + (H - 6) + '" text-anchor="end">' + dShort(t1) + '</text>';
   box.innerHTML = s + '</svg>';
 }
 
-function renderHistory(list){
-  const ul = $('history'); ul.textContent = '';
-  if (!list.length){ ul.innerHTML = '<li class="muted small">Your weigh-ins will show up here.</li>'; return; }
-  const rev = list.slice().reverse().slice(0, 60);
-  rev.forEach((e, i) => {
-    const prev = list[list.length - 2 - i];
-    const li = document.createElement('li'); li.className = 'entry num';
-    const when = document.createElement('span'); when.className = 'small'; when.textContent = dLong(e.t);
-    const d = document.createElement('span'); d.className = 'small muted';
-    if (prev){ const diff = e.kg - prev.kg; d.textContent = signed(diff); }
-    const kg = document.createElement('span'); kg.className = 'kg'; kg.textContent = f1(e.kg) + ' kg';
-    const del = document.createElement('button'); del.className = 'quiet'; del.textContent = '×';
-    del.setAttribute('aria-label', 'Delete weigh-in of ' + dLong(e.t));
-    del.onclick = () => removeEntry(e.id);
-    li.append(when, d, kg, del); ul.append(li);
-  });
+function renderWeekly(p, list){
+  const box = $('weekly');
+  const wk = t => { const d = new Date(t); return Math.floor((Math.floor((t - d.getTimezoneOffset() * 6e4) / DAY) + 3) / 7); };
+  const sum = new Map();
+  for (const e of list){ const k = wk(e.t), a = sum.get(k) || [0, 0]; a[0] += e.kg; a[1]++; sum.set(k, a); }
+  const cur = wk(Date.now()), bars = [];
+  for (let k = cur - 7; k <= cur; k++){
+    const a = sum.get(k), b = sum.get(k - 1);
+    if (a && b) bars.push({k, d: a[0] / a[1] - b[0] / b[1]});
+  }
+  if (!bars.length){ box.innerHTML = '<p class="muted small" style="margin:12px 0">Shows up once there are weigh-ins in two weeks in a row.</p>'; return; }
+  const W = 360, H = 160, mid = 72, max = Math.max(0.5, ...bars.map(b => Math.abs(b.d))), slot = (W - 20) / 8, goal = +p.goal || 0;
+  const lastKg = list[list.length - 1].kg, want = goal ? Math.sign(goal - lastKg) : 0;
+  let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Weekly change in average weight for the last ' + bars.length + ' weeks"><line class="grid" x1="10" x2="' + (W - 10) + '" y1="' + mid + '" y2="' + mid + '"/>';
+  for (const b of bars){
+    const i = b.k - (cur - 7), x0 = 10 + i * slot + slot * 0.2, w = slot * 0.6, h = Math.max(2, Math.abs(b.d) / max * 40);
+    const cls = !want || Math.abs(b.d) < 0.05 ? '' : Math.sign(b.d) === want ? ' dn' : ' upc';
+    const top = b.d >= 0 ? mid - h : mid;
+    s += '<rect class="wk' + cls + '" x="' + x0.toFixed(1) + '" y="' + top.toFixed(1) + '" width="' + w.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="4"/>';
+    s += '<text class="val" text-anchor="middle" x="' + (x0 + w / 2).toFixed(1) + '" y="' + (b.d >= 0 ? top - 6 : top + h + 15).toFixed(1) + '">' + signed(b.d) + '</text>';
+    if ((cur - b.k) % 2 === 0) s += '<text class="axis" text-anchor="middle" x="' + (x0 + w / 2).toFixed(1) + '" y="' + (H - 4) + '">' + dShort((b.k * 7 - 3) * DAY + 12 * 36e5) + '</text>';
+  }
+  box.innerHTML = s + '</svg>';
 }
 
-let undo = null, toastTimer = null;
-function toast(text, undoFn){
-  $('toastText').textContent = text; undo = undoFn || null;
-  $('toastUndo').hidden = !undoFn; $('toast').style.display = 'flex';
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('toast').style.display = 'none'; }, 5000);
+function renderHistory(p, list){
+  const ul = $('history'), o = other(); ul.textContent = '';
+  if (!list.length){ ul.innerHTML = '<li class="muted small">Weigh-ins for ' + esc(p.name) + ' will show up here.</li>'; return; }
+  list.slice().reverse().slice(0, showAll ? 500 : 8).forEach((e, i) => {
+    const prev = list[list.length - 2 - i], d = derive(e, p);
+    const li = document.createElement('li'); li.className = 'entry num';
+    const info = document.createElement('span'); info.className = 'small'; info.textContent = dLong(e.t);
+    const extra = [d.fat != null ? f1(d.fat) + '% fat' : '', d.bal != null ? 'L ' + Math.round(d.bal) + ' / R ' + Math.round(100 - d.bal) : ''].filter(Boolean).join(' · ');
+    if (extra){ const sub = document.createElement('span'); sub.className = 'sub'; sub.textContent = extra; info.append(sub); }
+    const kg = document.createElement('span'); kg.className = 'kg'; kg.textContent = f1(e.kg) + ' kg';
+    if (prev){ const sub = document.createElement('span'); sub.className = 'sub'; sub.textContent = signed(e.kg - prev.kg); kg.append(sub); }
+    const mv = document.createElement('button'); mv.className = 'quiet'; mv.textContent = '⇄';
+    if (o){ mv.setAttribute('aria-label', 'Move this weigh-in to ' + o.name); mv.onclick = () => moveEntry(e.id, o.id); } else mv.hidden = true;
+    const del = document.createElement('button'); del.className = 'quiet'; del.textContent = '×';
+    del.setAttribute('aria-label', 'Delete weigh-in of ' + dLong(e.t)); del.onclick = () => removeEntry(e.id);
+    li.append(info, kg, mv, del); ul.append(li);
+  });
+  if (list.length > 8){
+    const li = document.createElement('li'), b = document.createElement('button'); b.className = 'quiet';
+    b.textContent = showAll ? 'Show fewer' : 'Show all ' + list.length; b.onclick = () => { showAll = !showAll; render(); };
+    li.append(b); ul.append(li);
+  }
 }
-$('toastUndo').onclick = () => { if (undo) undo(); $('toast').style.display = 'none'; };
+
+/* ---------- changing data ---------- */
+let toastFn = null, toastTimer = null;
+function toast(text, label, fn){
+  $('toastText').textContent = text; toastFn = fn || null;
+  $('toastAct').hidden = !fn; $('toastAct').textContent = label || '';
+  $('toast').style.display = 'flex'; clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('toast').style.display = 'none'; }, 6000);
+}
+$('toastAct').onclick = () => { if (toastFn) toastFn(); $('toast').style.display = 'none'; };
+function addEntry(kg, t){
+  const e = {id: Date.now() + '-' + Math.random().toString(36).slice(2, 7), t: t || Date.now(), kg: Math.round(kg * 100) / 100, p: active, u: Date.now()};
+  entries.push(e); saveData(); render(); return e;
+}
+function touch(e){ e.u = Date.now(); }
 function removeEntry(id){
   const e = entries.find(x => x.id === id); if (!e) return;
-  entries = entries.filter(x => x.id !== id); store.set('scale.entries.v1', entries); render();
-  toast('Weigh-in deleted.', () => { entries.push(e); store.set('scale.entries.v1', entries); render(); });
+  entries = entries.filter(x => x.id !== id); deleted[id] = Date.now(); saveData(); render();
+  toast('Weigh-in deleted.', 'Undo', () => { delete deleted[id]; touch(e); entries.push(e); saveData(); render(); });
 }
-
-/* ---------- controls ---------- */
-document.querySelectorAll('.tabs button').forEach(b => {
-  b.setAttribute('aria-pressed', String(+b.dataset.range === range));
-  b.onclick = () => {
-    range = +b.dataset.range; store.set('scale.range.v1', range);
-    document.querySelectorAll('.tabs button').forEach(o => o.setAttribute('aria-pressed', String(o === b)));
-    render();
-  };
-});
+function moveEntry(id, pid){
+  const e = entries.find(x => x.id === id), to = profiles.find(x => x.id === pid); if (!e || !to) return;
+  const from = e.p; e.p = pid; touch(e); saveData(); render();
+  toast('Moved to ' + to.name + '.', 'Undo', () => { e.p = from; touch(e); saveData(); render(); });
+}
 $('manual').onsubmit = ev => {
   ev.preventDefault();
   const kg = parseFloat($('mKg').value); if (!(kg > 0)) return;
-  const w = $('mWhen').value ? new Date($('mWhen').value).getTime() : Date.now();
-  addEntry(kg, w); $('mKg').value = ''; $('mWhen').value = ''; toast('Added ' + f1(kg) + ' kg.');
+  addEntry(kg, $('mWhen').value ? new Date($('mWhen').value).getTime() : Date.now());
+  $('mKg').value = ''; $('mWhen').value = ''; toast('Added ' + f1(kg) + ' kg for ' + prof().name + '.');
 };
-function csv(){ return 'date,kg,fat\n' + sorted().map(e => new Date(e.t).toISOString() + ',' + e.kg + ',' + (e.fat ?? '')).join('\n'); }
-async function copy(text, okMsg){
-  try{ await navigator.clipboard.writeText(text); toast(okMsg); }
-  catch(e){ toast('Copying was blocked. Select the text and copy it by hand.'); }
+function fillProfile(){
+  const p = prof(); $('pName').value = p.name; $('pH').value = p.h || ''; $('pBy').value = p.by || ''; $('pSex').value = p.sex || ''; $('pGoal').value = p.goal || '';
 }
-$('copyCsv').onclick = () => copy(csv(), 'Backup copied.');
-$('dlCsv').onclick = () => {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([csv()], {type: 'text/csv'}));
-  a.download = 'weigh-ins.csv'; a.click();
+$('profileForm').onsubmit = ev => {
+  ev.preventDefault(); const p = prof();
+  p.name = $('pName').value.trim() || p.name; p.h = +$('pH').value || null; p.by = +$('pBy').value || null;
+  p.sex = $('pSex').value; p.goal = +$('pGoal').value || null; p.u = Date.now();
+  saveData(); render(); toast('Profile saved.');
 };
+function tabs(id, get, set){
+  $(id).querySelectorAll('button').forEach(b => {
+    b.setAttribute('aria-pressed', String(b.dataset.v === String(get())));
+    b.onclick = () => { set(b.dataset.v); $(id).querySelectorAll('button').forEach(o => o.setAttribute('aria-pressed', String(o === b))); render(); };
+  });
+}
+tabs('rangeTabs', () => range, v => { range = +v; store.set('scale.range.v1', range); });
+tabs('metricTabs', () => metric, v => { metric = v; store.set('scale.metric.v1', metric); });
+$('modeSel').value = mode; $('modeSel').onchange = () => { mode = $('modeSel').value; store.set('scale.mode.v1', mode); render(); };
+$('flip').checked = flip; $('flip').onchange = () => { flip = $('flip').checked; store.set('scale.flip.v1', flip); render(); };
+
+/* backup and sync controls */
+function csv(){ return 'date,profile,kg,balance_raw,impedance_raw\n' + payload().entries.map(e => [new Date(e.t).toISOString(), e.p, e.kg, e.c || '', e.z || ''].join(',')).join('\n'); }
+async function copy(text, ok){ try{ await navigator.clipboard.writeText(text); toast(ok); }catch(e){ toast('Copying was blocked by the browser.'); } }
+$('copyCsv').onclick = () => copy(csv(), 'Backup copied.');
+$('dlCsv').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv()], {type: 'text/csv'})); a.download = 'weigh-ins.csv'; a.click(); };
 $('importBtn').onclick = () => {
   let n = 0;
   for (const line of $('importBox').value.split(/\r?\n/)){
-    const [d, k, f] = line.split(/[,;\t]/); const t = Date.parse(d), kg = parseFloat(k);
+    const [d, pid, k, c, z] = line.split(/[,;\t]/), t = Date.parse(d), kg = parseFloat(k);
     if (!isFinite(t) || !(kg > 0)) continue;
-    if (entries.some(e => Math.abs(e.t - t) < 1000)) continue;
-    const e = {id: t + '-' + n, t, kg}; if (f && isFinite(parseFloat(f))) e.fat = parseFloat(f);
+    const p = profiles.some(x => x.id === pid) ? pid : active;
+    if (entries.some(e => e.p === p && Math.abs(e.t - t) < 1000)) continue;
+    const e = {id: t + '-i' + n, t, kg, p, u: Date.now()}; if (+c) e.c = +c; if (+z) e.z = +z;
     entries.push(e); n++;
   }
-  store.set('scale.entries.v1', entries); render(); toast(n ? 'Imported ' + n + ' weigh-ins.' : 'No new rows found. Expected: date,kg');
+  saveData(); render(); toast(n ? 'Imported ' + n + ' weigh-ins.' : 'No new rows found.');
 };
+$('syncRepo').value = syncCfg.repo; $('syncToken').value = syncCfg.token;
+$('syncSave').onclick = () => {
+  syncCfg.repo = $('syncRepo').value.trim().replace(/^https:\/\/github\.com\//, '').replace(/\/$/, ''); syncCfg.token = $('syncToken').value.trim();
+  store.set('scale.sync.v1', syncCfg);
+  if (!/^[\w.-]+\/[\w.-]+$/.test(syncCfg.repo) || !syncCfg.token){ syncMsg = 'Fill in the repo as owner/name and paste a token.'; renderStore(); return; }
+  sync();
+};
+$('syncOff').onclick = () => { syncCfg = {repo: '', token: '', last: 0}; store.set('scale.sync.v1', syncCfg); $('syncRepo').value = ''; $('syncToken').value = ''; syncMsg = ''; renderStore(); };
 
 /* ---------- bluetooth ---------- */
-const KNOWN = [0x181d,0x181b,0x180a,0x180f,0xffe0,0xfff0,0xffb0,0xffe5,0xffd0,0xffc0,0xffa0,0xfee7,0xff00,
-  '6e400001-b5a3-f393-e0a9-e50e24dcca9e','49535343-fe7d-4ae5-8fa9-9fafd205e455'];
-function serviceList(){
-  const extra = $('extraUuids').value.split(',').map(s => s.trim().toLowerCase()).filter(Boolean)
-    .map(s => /^[0-9a-f]{4}$/.test(s) ? parseInt(s, 16) : s).filter(s => typeof s === 'number' || /^[0-9a-f-]{36}$/.test(s));
-  // Full-length IDs: some browsers reject the short numeric form.
-  return KNOWN.concat(extra).map(u => typeof u === 'number' ? '0000' + u.toString(16).padStart(4, '0') + '-0000-1000-8000-00805f9b34fb' : u);
-}
-$('extraUuids').onchange = () => store.set('scale.extra.v1', $('extraUuids').value);
-const short = u => /^0000[0-9a-f]{4}-0000-1000-8000-00805f9b34fb$/.test(u) ? u.slice(4,8) : u;
-const hex = b => Array.from(b, x => x.toString(16).padStart(2,'0')).join(' ');
-
-let device = null, chars = {}, logLines = [], recent = [];
+const SERVICES = ['ffb0','180a','181d','181b','180f','ffe0','fff0'].map(s => '0000' + s + '-0000-1000-8000-00805f9b34fb');
+const short = u => { u = String(u).toLowerCase(); return /^0000[0-9a-f]{4}-0000-1000-8000-00805f9b34fb$/.test(u) ? u.slice(4, 8) : u; };
+const hex = b => Array.from(b, x => x.toString(16).padStart(2, '0')).join(' ');
+let device = null, logLines = [], stage = '';
 function log(s){
-  const t = new Date(); const ts = t.toTimeString().slice(0,8) + '.' + String(t.getMilliseconds()).padStart(3,'0').slice(0,1);
-  logLines.push(ts + ' ' + s); if (logLines.length > 300) logLines.shift();
+  const t = new Date(), ts = t.toTimeString().slice(0, 8) + '.' + String(t.getMilliseconds()).padStart(3, '0').slice(0, 1);
+  logLines.push(ts + ' ' + s); if (logLines.length > 400) logLines.shift();
   const pre = $('log'); pre.textContent = logLines.join('\n'); pre.scrollTop = pre.scrollHeight;
 }
 function setStatus(state, text){ $('status').dataset.s = state; $('statusText').textContent = text; }
 function hint(text){ $('hint').hidden = !text; $('hint').textContent = text || ''; }
-
-// Bluefy sometimes rejects with a plain string or object instead of an Error.
 function errText(e){
-  if (e == null) return 'no details given';
-  if (typeof e === 'string') return e;
-  const parts = [e.name, e.message].filter(Boolean);
-  if (parts.length) return parts.join(': ');
+  if (e == null) return 'no details given'; if (typeof e === 'string') return e;
+  const parts = [e.name, e.message].filter(Boolean); if (parts.length) return parts.join(': ');
   try{ const j = JSON.stringify(e); if (j && j !== '{}') return j; }catch(_){}
   return String(e);
 }
 const wait = ms => new Promise(r => setTimeout(r, ms));
-let stage = '';
+
 $('connect').onclick = async () => {
   if (!navigator.bluetooth){ $('noBle').hidden = false; return; }
   hint('');
   try{
     if (!device){
-      stage = 'picking the scale';
-      setStatus('busy', 'Choose your scale');
-      log('Browser: ' + navigator.userAgent);
-      try{
-        if (navigator.bluetooth.getAvailability) log('Bluetooth available: ' + await navigator.bluetooth.getAvailability());
-      }catch(e){ log('Availability check failed: ' + errText(e)); }
-      // Browsers differ in which request they accept. Try several; an instant
-      // rejection means "request refused", a slow one means the list was closed.
-      const sv = serviceList();
-      const tries = [
-        ['all devices', {acceptAllDevices: true, optionalServices: sv}],
-        ['name starts with LG', {filters: [{namePrefix: 'LG'}], optionalServices: sv}],
-        ['name LG1178', {filters: [{name: 'LG1178'}], optionalServices: sv}],
-        ['all devices, no service list', {acceptAllDevices: true}],
-        ['name starts with LG, no service list', {filters: [{namePrefix: 'LG'}]}]
-      ];
+      stage = 'picking the scale'; setStatus('busy', 'Looking for the scale');
+      const tries = [{acceptAllDevices: true, optionalServices: SERVICES}, {filters: [{namePrefix: 'LG'}], optionalServices: SERVICES}, {acceptAllDevices: true}];
       let lastErr = null;
-      for (const [label, opts] of tries){
+      for (const opts of tries){
         const t0 = Date.now();
-        try{ device = await navigator.bluetooth.requestDevice(opts); log('Device list opened with: ' + label); break; }
-        catch(e){
-          lastErr = e; const ms = Date.now() - t0;
-          log('Request "' + label + '" rejected after ' + ms + ' ms: ' + errText(e));
-          if (ms > 1500) break;
-        }
+        try{ device = await navigator.bluetooth.requestDevice(opts); break; }
+        catch(e){ lastErr = e; const ms = Date.now() - t0; log('Device request rejected after ' + ms + ' ms: ' + errText(e)); if (ms > 1500) break; }
       }
       if (!device) throw lastErr;
-      try{ device.addEventListener('gattserverdisconnected', onDisconnect); }catch(e){ log('No disconnect event: ' + errText(e)); }
-      log('Chosen device: ' + (device.name || '(no name)') + ' id ' + device.id);
+      try{ device.addEventListener('gattserverdisconnected', onDisconnect); }catch(e){}
+      log('Chosen device: ' + (device.name || '(no name)'));
     }
     await openGatt();
   }catch(e){
-    const txt = errText(e);
-    log('Error while ' + stage + ': ' + txt);
-    setStatus('off', 'Not connected');
-    if (stage === 'picking the scale'){
-      device = null;
-      hint(/cancel|NotFound/i.test(txt)
-        ? 'No scale picked. Step on the scale so its display lights up, then tap Connect and choose LG1178.'
-        : 'Bluefy refused to open the device list (' + txt + '). Check that Bluetooth is on and that Bluefy is allowed to use it in iOS Settings. Then open "Raw data and setup", tap Copy log and send it to Claude.');
-      $('rawPanel').open = true;
-    } else {
-      $('rawPanel').open = true;
-      hint('Failed while ' + stage + ' (' + txt + '). Close the Fitdays app completely, step on the scale so the display is lit, and tap Reconnect.');
-      $('connect').textContent = 'Reconnect';
-    }
+    const txt = errText(e); log('Error while ' + stage + ': ' + txt); setStatus('off', 'Not connected');
+    if (stage === 'picking the scale'){ device = null; hint('No scale found or picked. Step on the scale so its display lights up, then tap Connect right away and choose LG1178.'); }
+    else { hint('Failed while ' + stage + ' (' + txt + '). Step on the scale so the display is lit and tap Reconnect.'); $('connect').textContent = 'Reconnect'; }
   }
 };
-
 async function openGatt(){
-  setStatus('busy', 'Connecting');
-  stage = 'connecting to the scale';
+  setStatus('busy', 'Connecting'); stage = 'connecting to the scale';
   let server = null, lastErr = null;
   for (let i = 0; i < 3 && !server; i++){
-    try{ server = await device.gatt.connect(); }
-    catch(e){ lastErr = e; log('Connect attempt ' + (i+1) + ' failed: ' + errText(e)); await wait(700); }
+    try{ server = await device.gatt.connect(); }catch(e){ lastErr = e; log('Connect attempt ' + (i + 1) + ' failed: ' + errText(e)); await wait(700); }
   }
   if (!server) throw lastErr;
   stage = 'reading what the scale offers';
   let services = [];
   try{ services = await server.getPrimaryServices(); }
-  catch(e){
-    for (const u of serviceList()){ try{ services.push(await server.getPrimaryService(u)); }catch(_){} }
-  }
-  chars = {}; let subs = 0;
+  catch(e){ for (const u of SERVICES){ try{ services.push(await server.getPrimaryService(u)); }catch(_){} } }
+  let subs = 0;
   for (const s of services){
-    let cs = []; try{ cs = await s.getCharacteristics(); }catch(e){ log('service ' + short(s.uuid) + ': ' + e.message); continue; }
+    let cs = []; try{ cs = await s.getCharacteristics(); }catch(e){ continue; }
     for (const c of cs){
-      const p = c.properties, id = short(c.uuid);
-      const props = ['read','write','writeWithoutResponse','notify','indicate'].filter(k => p[k]).join(',');
-      log('service ' + short(s.uuid) + ' char ' + id + ' [' + props + ']');
-      chars[id] = c;
-      if (p.notify || p.indicate){
-        c.addEventListener('characteristicvaluechanged', ev => onPacket(c.uuid, ev.target.value));
-        try{ await c.startNotifications(); subs++; }catch(e){ log('subscribe ' + id + ' failed: ' + e.message); }
-      }
+      if (!(c.properties.notify || c.properties.indicate)) continue;
+      const sid = short(s.uuid); if (sid.length > 4 && sid !== 'ffb0') continue;   // skip firmware-update service
+      c.addEventListener('characteristicvaluechanged', ev => onPacket(c.uuid, ev.target.value));
+      try{ await c.startNotifications(); subs++; log('Listening on ' + short(c.uuid)); }catch(e){ log('Subscribe ' + short(c.uuid) + ' failed: ' + errText(e)); }
     }
   }
-  setStatus('on', device.name || 'Connected');
-  $('connect').textContent = 'Reconnect';
-  if (!subs){
-    $('rawPanel').open = true;
-    hint('Connected, but this scale exposes nothing the page is allowed to listen to. Open "Raw data and setup", tap Copy log and send it to Claude.');
-  } else hint('Connected. Step on the scale.');
+  setStatus('on', device.name || 'Connected'); $('connect').textContent = 'Reconnect';
+  hint(subs ? 'Connected. Step on the scale, barefoot, as ' + prof().name + '.' : 'Connected, but the scale offers nothing to listen to. Copy the log under Raw data and setup and send it to Claude.');
 }
-function onDisconnect(){ setStatus('off', 'Scale went to sleep'); live = null; stepSaved = false; cand = null; render(); log('Disconnected'); }
+function onDisconnect(){ setStatus('off', 'Scale went to sleep'); live = null; liveBal = null; cur = null; stepNote = ''; render(); log('Disconnected'); }
 
-/* ---------- decoding ---------- */
-let qnFactor = 100, pendingFat = null;
+/* ---------- LG1178 (Fitdays) packet format ----------
+   20 bytes, starts with ac, byte 18 is the packet type:
+   d5 weight: bytes 3-5 (lowest 18 bits) = grams, byte 2 top bit = stable
+   d0 second value (balance or impedance, see setting): bytes 3-4, byte 2 = 1 when final
+   d6 third value: bytes 3-4, byte 2 = 1 when final
+   d8 stored weigh-in from the scale's memory, d7 end marker */
+function parsePacket(b){
+  if (b.length < 20 || b[0] !== 0xac) return null;
+  const type = b[18], v = b[3] << 8 | b[4];
+  if (type === 0xd5) return {type: 'weight', kg: ((b[3] << 16 | b[4] << 8 | b[5]) & 0x3ffff) / 1000, stable: !!(b[2] & 0x80)};
+  if (type === 0xd0) return {type: 'second', v, final: b[2] === 1};
+  if (type === 0xd6) return {type: 'third', v, final: b[2] === 1};
+  if (type === 0xd8) return {type: 'stored'};
+  return {type: 'other'};
+}
+let cur = null;   // id of the weigh-in being measured right now
 function onPacket(uuid, dv){
-  const b = new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength), id = short(uuid);
-  log(id + ' [' + b.length + '] ' + hex(b));
-  recent.push({t: Date.now(), id, b: Array.from(b)}); if (recent.length > 400) recent.shift();
-  const r = decode(id, b);
-  if (r && r.fat != null) pendingFat = r.fat;
-  if (r && r.kg != null && r.kg >= 0 && r.kg < 300) onReading(r.kg, r.final);
-}
-function readFmt(b, off, fmt){
-  if (fmt === 'u16le') return off+1 < b.length ? b[off] | b[off+1] << 8 : null;
-  if (fmt === 'u16be') return off+1 < b.length ? b[off] << 8 | b[off+1] : null;
-  if (off+2 >= b.length) return null;
-  if (fmt === 'u24le') return b[off] | b[off+1] << 8 | b[off+2] << 16;
-  if (fmt === 'u24be') return b[off] << 16 | b[off+1] << 8 | b[off+2];
-  if (fmt === 'u18be') return (b[off] << 16 | b[off+1] << 8 | b[off+2]) & 0x3ffff;
-  return null;
-}
-function decode(id, b){
-  if (learned && learned.uuid === id && learned.len === b.length){
-    const v = readFmt(b, learned.off, learned.fmt); if (v != null) return {kg: v / learned.div};
-  }
-  if (id === '2a9d' && b.length >= 3){            // standard Weight Measurement
-    const raw = b[1] | b[2] << 8;
-    return {kg: (b[0] & 1) ? raw * 0.01 * 0.45359237 : raw * 0.005, final: true};
-  }
-  if (id === '2a9c' && b.length >= 4){            // standard Body Composition
-    const fl = b[0] | b[1] << 8, out = {fat: (b[2] | b[3] << 8) / 10};
-    let o = 4; if (fl & 2) o += 7; if (fl & 4) o += 1;
-    for (const bit of [8,16,32,64,128,256,512]) if (fl & bit) o += 2;
-    if ((fl & 1024) && o + 1 < b.length){ const raw = b[o] | b[o+1] << 8; out.kg = (fl & 1) ? raw * 0.01 * 0.45359237 : raw * 0.005; out.final = true; }
-    return out;
-  }
-  if (id === 'ffe1' && b[0] === 0x12 && b.length > 10){ // QN-type scale announces itself
-    qnFactor = b[10] === 1 ? 100 : 10;
-    const cmd = [0x13, 0x09, b[2], 0x01, 0x10, 0x00, 0x00, 0x00]; cmd.push(cmd.reduce((s,x) => s + x, 0) & 0xff);
-    const w = chars['ffe3']; if (w) w.writeValue(new Uint8Array(cmd)).catch(e => log('write ffe3 failed: ' + e.message));
-    return null;
-  }
-  if (id === 'ffe1' && b[0] === 0x10 && b.length >= 6) return {kg: (b[3] << 8 | b[4]) / qnFactor};
-  return null;
-}
-
-let cand = null, stepSaved = false;
-function onReading(kg, final){
-  if (kg < 5){ live = null; stepSaved = false; cand = null; render(); return; }
-  live = kg;
-  if (!cand || Math.abs(cand.kg - kg) > 0.05) cand = {kg, since: Date.now()};
-  if (final) saveLive();
+  const b = new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength);
+  log(short(uuid) + ' ' + hex(b));
+  const p = parsePacket(b); if (!p) return;
+  const e = cur && entries.find(x => x.id === cur);
+  if (p.type === 'weight'){
+    if (p.kg < 5){ live = null; liveBal = null; cur = null; stepNote = ''; }
+    else if (p.stable){
+      live = null;
+      if (!e || Math.abs(e.kg - p.kg) > 0.05) saveWeighIn(p.kg);
+      stepNote = 'Weight saved. Stay on for the body reading.';
+    } else {
+      if (e && Math.abs(e.kg - p.kg) > 1) cur = null;
+      if (!cur){ live = p.kg; stepNote = 'Weighing. Stand still.'; }
+    }
+  } else if (p.type === 'second'){
+    if (p.final){ liveBal = null; if (e && p.v > 0){ e.c = p.v; touch(e); saveData(); } stepNote = 'Almost done.'; }
+    else { if (mode === 'balance' && p.v > 500 && p.v < 9500) liveBal = p.v / 100; stepNote = mode === 'balance' ? 'Measuring balance. Stand still.' : 'Measuring. Stand still.'; }
+  } else if (p.type === 'third'){
+    if (p.final && e && p.v > 0){ e.z = p.v; touch(e); saveData(); }
+    if (cur) stepNote = 'Done. You can step off.';
+  } else return;
   render();
 }
-setInterval(() => { if (cand && live != null && !stepSaved && Date.now() - cand.since > 2000) saveLive(); }, 400);
-function saveLive(){
-  if (live == null || stepSaved) return;
-  stepSaved = true; const kg = live; live = null;
-  const e = addEntry(kg, Date.now(), pendingFat); pendingFat = null;
-  toast('Saved ' + f1(kg) + ' kg.', () => { entries = entries.filter(x => x.id !== e.id); store.set('scale.entries.v1', entries); render(); });
+function saveWeighIn(kg){
+  const list = mine(), last = list[list.length - 1], who = prof(), o = other();
+  let e;
+  if (last && Date.now() - last.t < 3 * 60000){ e = last; e.kg = Math.round(kg * 100) / 100; e.t = Date.now(); delete e.c; delete e.z; touch(e); saveData(); }
+  else e = addEntry(kg);
+  cur = e.id;
+  toast('Saved ' + f1(kg) + ' kg for ' + who.name + '.', o ? 'Move to ' + o.name : '', o ? () => { e.p = o.id; touch(e); saveData(); render(); } : null);
 }
-$('saveNow').onclick = () => { stepSaved = false; saveLive(); };
-
-/* ---------- teach the page your scale's format ---------- */
-$('calBtn').onclick = () => {
-  const target = parseFloat($('calKg').value), out = $('calOut');
-  if (!(target > 0)){ out.textContent = 'Type the weight shown on the scale first.'; return; }
-  const since = Date.now() - 90000, hits = {};
-  for (const p of recent){
-    if (p.t < since) continue;
-    for (let off = 0; off < p.b.length - 1; off++){
-      for (const [fmt, divs] of [['u16le',[10,20,100,200]],['u16be',[10,20,100,200]],['u24le',[100,1000]],['u24be',[100,1000]],['u18be',[100,1000]]]){
-        const v = readFmt(p.b, off, fmt); if (v == null || v === 0) continue;
-        for (const div of divs){
-          if (Math.abs(v / div - target) < 0.051){
-            const k = [p.id, p.b.length, off, fmt, div].join('|'); hits[k] = (hits[k] || 0) + 1;
-          }
-        }
-      }
-    }
-  }
-  const best = Object.entries(hits).sort((a,b) => b[1] - a[1] || (+b[0].split('|')[4]) - (+a[0].split('|')[4]))[0];
-  if (!best){ out.textContent = 'Not found in the last 90 seconds of data. Stay on the scale while you tap Find it, or copy the log and send it to Claude.'; return; }
-  const [uuid, len, off, fmt, div] = best[0].split('|');
-  learned = {uuid, len: +len, off: +off, fmt, div: +div}; store.set('scale.decoder.v1', learned);
-  out.textContent = 'Found it (' + uuid + ', byte ' + off + ', ' + fmt + ' ÷ ' + div + ', ' + best[1] + ' matches). Step off and on again to record a weigh-in.';
-  log('Learned format: ' + JSON.stringify(learned));
-};
-$('forget').onclick = () => { learned = null; store.set('scale.decoder.v1', null); $('calOut').textContent = 'Learned format removed.'; };
 $('copyLog').onclick = () => copy(logLines.join('\n') || 'empty', 'Log copied.');
 
+/* ---------- start ---------- */
 if (!navigator.bluetooth) $('noBle').hidden = false;
-render();
+try{ if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); }catch(e){}
+fillProfile(); render();
+(async () => {
+  // if the browser emptied localStorage but the IndexedDB copy survived, restore from it
+  const snap = await idb.get();
+  if (snap && snap.entries && snap.entries.length && !entries.length){ mergeData(snap); saveData(true); fillProfile(); render(); }
+  else if (entries.length) saveData(true);
+  sync();
+})();
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sync(); });
 </script>
 </body>
 </html>
