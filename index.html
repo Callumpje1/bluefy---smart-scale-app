@@ -80,6 +80,17 @@ header{display:flex;justify-content:space-between;align-items:center;gap:12px;pa
 .down{color:var(--good)} .up{color:var(--warn)}
 .notice{background:var(--bg);border-radius:14px;padding:12px 14px;font-size:14px}
 .qbig{font-family:var(--display);font-weight:600;font-size:clamp(44px,14vw,60px);line-height:1;letter-spacing:-.03em;color:var(--good)}
+.orbwrap{display:flex;align-items:center;gap:18px}
+.orb{width:84px;height:84px;border-radius:50%;flex:none;background:color-mix(in srgb,var(--m-water) 30%,var(--surface));border:2px solid var(--m-water);transform:scale(.6);transition:transform 6s ease-in-out}
+.orb.in{transform:scale(1);transition-duration:4s}
+.recov li{display:grid;grid-template-columns:22px 1fr;gap:8px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+.recov li:first-child{border-top:0}
+.recov li b{display:block;font-weight:600}
+.recov li.todo{color:var(--muted)}
+.recov .tick{width:18px;height:18px;border-radius:50%;border:2px solid var(--soft);margin-top:2px}
+.recov li.done .tick{background:var(--m-muscle);border-color:var(--m-muscle)}
+.cal0{fill:var(--bg)} .cal1{fill:currentColor} .calt{fill:none;stroke:var(--ink);stroke-width:1.5}
+.tile .sub{font-size:12px;color:var(--muted)}
 .steps{display:flex;gap:6px;flex-wrap:wrap}
 .steps span{font-size:13px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
 .steps span.done{background:color-mix(in srgb,var(--m-muscle) 16%,var(--surface));border-color:transparent;color:var(--ink)}
@@ -180,6 +191,10 @@ pre{margin:0;font:12px/1.5 var(--mono);background:var(--bg);border-radius:14px;p
         <div class="qbig num" id="quitBig"></div>
         <div class="muted small num" id="quitSub"></div>
       </div>
+      <div class="stack" id="potBox" style="gap:6px" hidden>
+        <div class="row between small num"><span id="potLabel"></span><span class="muted" id="potDate"></span></div>
+        <div class="bar" id="potBar" role="img"><span class="sa" id="potFill"></span></div>
+      </div>
       <div class="deltas num">
         <div><span class="muted">per week</span><b id="qWeek"></b></div>
         <div><span class="muted">per month</span><b id="qMonth"></b></div>
@@ -190,12 +205,37 @@ pre{margin:0;font:12px/1.5 var(--mono);background:var(--bg);border-radius:14px;p
         <div class="bar" id="qBar" role="img"><span class="cm" id="qFill"></span></div>
       </div>
     </div>
+    <div class="stack" id="craveBox" hidden>
+      <button id="crave">Craving? Breathe for 3 minutes</button>
+      <div class="orbwrap" id="breath" hidden>
+        <div class="orb" id="orb"></div>
+        <div class="stack" style="gap:4px;flex:1">
+          <b id="breathText" style="font-size:20px">Breathe in</b>
+          <span class="muted small num" id="breathTime">3:00</span>
+          <div><button class="quiet" id="breathStop" style="padding:0">Stop</button></div>
+        </div>
+      </div>
+      <div id="craveChart"></div>
+      <p class="small muted num" id="craveStat"></p>
+    </div>
+    <details id="recov" hidden>
+      <summary id="recovSum">Body recovery</summary>
+      <div class="stack">
+        <ul class="recov" id="recovList"></ul>
+        <p class="small muted">General timeline from the NHS, not a measurement of you. <a href="https://www.nhs.uk/better-health/quit-smoking/" style="color:var(--accent)">NHS: quit smoking</a></p>
+      </div>
+    </details>
     <details id="quitSetup">
       <summary id="quitSum">Set it up</summary>
       <form class="stack" id="quitForm">
         <div class="two">
           <label for="qDate">Smoke-free since<input id="qDate" type="date" required></label>
           <label for="qPer">Saved per day (&euro;)<input id="qPer" type="number" inputmode="decimal" step="0.5" min="0.5" max="500" value="30" required></label>
+        </div>
+        <label for="qCigs">Cigarettes a day before, both of you together (optional)<input id="qCigs" type="number" inputmode="numeric" min="1" max="200"></label>
+        <div class="two">
+          <label for="qPotName">Saving for (optional)<input id="qPotName" maxlength="30" placeholder="What is it for?"></label>
+          <label for="qPotAmount">It costs (&euro;)<input id="qPotAmount" type="number" inputmode="decimal" min="1" max="1000000"></label>
         </div>
         <button class="primary" type="submit">Save</button>
       </form>
@@ -229,6 +269,17 @@ pre{margin:0;font:12px/1.5 var(--mono);background:var(--bg);border-radius:14px;p
     <div id="weekly"></div>
     <div class="muted small">Bars show the change in average weight compared with the week before.</div>
     <div class="row"><button id="shareWeek">Share this week</button></div>
+  </section>
+
+  <section class="card stack">
+    <h2>Calendar</h2>
+    <div id="cal"></div>
+    <p class="small muted num" id="calNote"></p>
+  </section>
+
+  <section class="card stack">
+    <h2>Records</h2>
+    <div class="tiles num" id="records"></div>
   </section>
 
   <section class="card stack">
@@ -337,6 +388,8 @@ function mergeData(r){
   const map = new Map(entries.map(e => [e.id, e]));
   for (const e of r.entries || []){ const l = map.get(e.id); if (!l || (e.u || 0) > (l.u || 0)) map.set(e.id, e); }
   entries = [...map.values()].filter(e => !(deleted[e.id] >= (e.u || 0)));
+  const rc = (shared.cravings || []).concat(r.shared && r.shared.cravings || []);
+  if (rc.length) shared.cravings = [...new Map(rc.map(c => [c.t + '|' + c.p, c])).values()].sort((a, b) => a.t - b.t);
   const rq = r.shared && r.shared.quit;
   if (rq && (!shared.quit || (rq.u || 0) > (shared.quit.u || 0))) shared.quit = rq;
   for (const p of r.profiles || []){
@@ -465,7 +518,7 @@ function render(){
     set($('d7'), 7); set($('d30'), 30);
     $('avg7').textContent = f1(avgAt(pts, tlast.t)) + ' kg';
   }
-  renderInbox(); renderQuit(); renderGoal(p, tl); renderBody(p, list); renderChart(p, tl); renderWeekly(p, tl); renderHistory(p, list); renderStore();
+  renderInbox(); renderQuit(); renderGoal(p, tl); renderBody(p, list); renderChart(p, tl); renderWeekly(p, tl); renderCal(p, list); renderRecords(p, list); renderHistory(p, list); renderStore();
 }
 
 // kg per day over the last 28 days, from a straight line through the weigh-ins
@@ -681,6 +734,54 @@ function renderHistory(p, list){
   }
 }
 
+/* ---------- calendar and records ---------- */
+const dayIdx = t => Math.floor((t - new Date(t).getTimezoneOffset() * 6e4) / DAY);
+function streaks(days, today){
+  let best = 0, run = 0, prev = null;
+  for (const d of days){ run = prev != null && d === prev + 1 ? run + 1 : 1; best = Math.max(best, run); prev = d; }
+  const set = new Set(days); let cur = 0, d = set.has(today) ? today : today - 1;
+  while (set.has(d)){ cur++; d--; }
+  return {best, cur};
+}
+function renderCal(p, list){
+  const days = [...new Set(list.map(e => dayIdx(e.t)))].sort((a, b) => a - b), set = new Set(days), today = dayIdx(Date.now());
+  const WEEKS = 18, C = 16, G = 3, L = 18, T = 16, monday = today - (today + 3) % 7, first = monday - (WEEKS - 1) * 7;
+  const W = L + WEEKS * (C + G), H = T + 7 * (C + G);
+  let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Days with a weigh-in over the last ' + WEEKS + ' weeks" style="color:var(' + (profiles.indexOf(p) ? '--p2' : '--accent') + ')">';
+  ['M', '', 'W', '', 'F', '', 'S'].forEach((d, i) => { if (d) s += '<text class="axis" x="0" y="' + (T + i * (C + G) + 12) + '">' + d + '</text>'; });
+  let lastMonth = -1;
+  for (let w = 0; w < WEEKS; w++){
+    const d0 = first + w * 7, dt = new Date((d0 + 0.5) * DAY), x = L + w * (C + G);
+    if (dt.getUTCMonth() !== lastMonth){ lastMonth = dt.getUTCMonth(); if (w < WEEKS - 1) s += '<text class="axis" x="' + x + '" y="11">' + dt.toLocaleDateString(undefined, {month: 'short', timeZone: 'UTC'}) + '</text>'; }
+    for (let i = 0; i < 7; i++){
+      const d = d0 + i; if (d > today) break;
+      s += '<rect class="' + (set.has(d) ? 'cal1' : 'cal0') + '" x="' + x + '" y="' + (T + i * (C + G)) + '" width="' + C + '" height="' + C + '" rx="4"/>';
+      if (d === today) s += '<rect class="calt" x="' + (x + 1) + '" y="' + (T + i * (C + G) + 1) + '" width="' + (C - 2) + '" height="' + (C - 2) + '" rx="3"/>';
+    }
+  }
+  $('cal').innerHTML = s + '</svg>';
+  const st = streaks(days, today), last30 = days.filter(d => d > today - 30).length;
+  $('calNote').textContent = !days.length ? 'Each day with a weigh-in gets a coloured square.'
+    : 'Current streak: ' + st.cur + (st.cur === 1 ? ' day' : ' days') + ' · weighed on ' + last30 + ' of the last 30 days';
+}
+function renderRecords(p, list){
+  const box = $('records');
+  if (!list.length){ box.innerHTML = '<p class="muted small" style="grid-column:1/-1">Records appear after the first weigh-ins.</p>'; return; }
+  const lo = list.reduce((a, e) => e.kg < a.kg ? e : a), hi = list.reduce((a, e) => e.kg > a.kg ? e : a);
+  const pts = list.map(e => ({t: e.t, v: e.kg})); let la = null;
+  for (const q of pts){ const v = avgAt(pts, q.t); if (!la || v < la.v) la = {v, t: q.t}; }
+  const wk = new Map(); for (const e of list){ const k = Math.floor((dayIdx(e.t) + 3) / 7), a = wk.get(k) || [0, 0]; a[0] += e.kg; a[1]++; wk.set(k, a); }
+  let drop = null; for (const [k, a] of wk){ const b = wk.get(k - 1); if (b){ const d = a[0] / a[1] - b[0] / b[1]; if (d < 0 && (!drop || d < drop.d)) drop = {d, k}; } }
+  const days = [...new Set(list.map(e => dayIdx(e.t)))].sort((a, b) => a - b), st = streaks(days, dayIdx(Date.now()));
+  const tile = (c, label, val, sub) => '<div class="tile" style="--c:var(--m-' + c + ')"><span class="small"><i></i>' + label + '</span><b>' + val + '</b><span class="sub">' + sub + '</span></div>';
+  box.innerHTML = tile('muscle', 'Lowest weigh-in', f1(lo.kg) + ' <small>kg</small>', dShort(lo.t) + ' ' + new Date(lo.t).getFullYear()) +
+    tile('bmi', 'Lowest 7-day average', f1(la.v) + ' <small>kg</small>', dShort(la.t) + ' ' + new Date(la.t).getFullYear()) +
+    tile('fat', 'Highest weigh-in', f1(hi.kg) + ' <small>kg</small>', dShort(hi.t) + ' ' + new Date(hi.t).getFullYear()) +
+    tile('water', 'Biggest week down', drop ? signed(drop.d) + ' <small>kg</small>' : '–', drop ? 'week of ' + dShort((drop.k * 7 - 3) * DAY + 12 * 36e5) : 'needs two weeks in a row') +
+    tile('bmr', 'Longest streak', st.best + ' <small>' + (st.best === 1 ? 'day' : 'days') + '</small>', 'current: ' + st.cur) +
+    tile('bone', 'Weigh-ins', String(list.length), 'since ' + dShort(list[0].t) + ' ' + new Date(list[0].t).getFullYear());
+}
+
 /* ---------- who is it? matching by weight ---------- */
 function refFor(pid, t, skip){
   let best = null;
@@ -743,7 +844,7 @@ function renderInbox(){
 const euro = v => v.toLocaleString(undefined, {style: 'currency', currency: 'EUR', maximumFractionDigits: v >= 100 ? 0 : 2});
 function renderQuit(){
   const q = shared.quit, on = !!(q && q.start && q.perDay);
-  $('quitOn').hidden = !on; $('quitSum').textContent = on ? 'Change start date or amount' : 'Set it up';
+  $('quitOn').hidden = !on; $('craveBox').hidden = !on; $('recov').hidden = !on; $('quitSum').textContent = on ? 'Change dates, amounts or what you save for' : 'Set it up';
   if (!on) return;
   const days = (Date.now() - q.start) / DAY;
   if (days < 0){
@@ -752,7 +853,8 @@ function renderQuit(){
   } else {
     const whole = Math.floor(days);
     $('quitBig').textContent = euro(days * q.perDay);
-    $('quitSub').textContent = whole + (whole === 1 ? ' day' : ' days') + ' smoke-free together · ' + euro(q.perDay) + ' a day';
+    $('quitSub').textContent = whole + (whole === 1 ? ' day' : ' days') + ' smoke-free together · ' + euro(q.perDay) + ' a day' +
+      (q.cigs ? ' \u00b7 ' + Math.floor(days * q.cigs).toLocaleString() + ' cigarettes not smoked' : '');
   }
   $('qWeek').textContent = euro(q.perDay * 7); $('qMonth').textContent = euro(q.perDay * 365 / 12); $('qYear').textContent = euro(q.perDay * 365);
   const total = Math.max(0, days) * q.perDay, steps = [100, 250, 500, 1000, 2500, 5000, 7500, 10000, 15000, 20000, 30000, 50000, 100000];
@@ -761,16 +863,75 @@ function renderQuit(){
   $('qNextLabel').textContent = 'Next: ' + euro(next);
   $('qNextDate').textContent = 'on ' + new Date(when).toLocaleDateString(undefined, {day: 'numeric', month: 'short', year: 'numeric'});
   $('qFill').style.width = pct.toFixed(1) + '%'; $('qBar').setAttribute('aria-label', Math.round(pct) + ' percent of the way to ' + euro(next));
+  // savings pot
+  const pot = +q.potAmount || 0; $('potBox').hidden = !pot;
+  if (pot){
+    const pp = clamp(total / pot * 100, 0, 100), name = q.potName || 'Savings pot';
+    $('potLabel').textContent = name + ': ' + euro(Math.min(total, pot)) + ' of ' + euro(pot);
+    $('potDate').textContent = total >= pot ? 'Paid for' : 'full on ' + new Date(q.start + pot / q.perDay * DAY).toLocaleDateString(undefined, {day: 'numeric', month: 'short', year: 'numeric'});
+    $('potFill').style.width = pp.toFixed(1) + '%'; $('potBar').setAttribute('aria-label', Math.round(pp) + ' percent of ' + name);
+  }
+  renderCravings(); renderRecovery(Math.max(0, days) * DAY);
+}
+// cravings: each tap is logged, shared by both
+function renderCravings(){
+  const cs = shared.cravings || [], now = Date.now(), d0 = new Date(); d0.setHours(0, 0, 0, 0);
+  const today = cs.filter(c => c.t >= d0.getTime()).length, week = cs.filter(c => c.t >= now - 7 * DAY).length;
+  $('craveStat').textContent = cs.length ? 'Cravings: ' + today + ' today \u00b7 ' + week + ' in the last 7 days \u00b7 ' + cs.length + ' in total' : 'Tap the button when a craving hits. Each one is counted here.';
+  const box = $('craveChart'); if (!cs.length){ box.innerHTML = ''; return; }
+  const counts = []; for (let i = 13; i >= 0; i--){ const a = d0.getTime() - i * DAY; counts.push(cs.filter(c => c.t >= a && c.t < a + DAY).length); }
+  const max = Math.max(1, ...counts), W = 360, H = 70, slot = W / 14;
+  let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Cravings per day over the last 14 days, most in one day: ' + max + '" style="color:var(--m-water)">';
+  counts.forEach((c, i) => { const h = c ? Math.max(4, c / max * 44) : 2;
+    s += '<rect class="' + (c ? 'cal1' : 'cal0') + '" x="' + (i * slot + 4).toFixed(1) + '" y="' + (50 - h).toFixed(1) + '" width="' + (slot - 8).toFixed(1) + '" height="' + h.toFixed(1) + '" rx="3"/>';
+    if (c) s += '<text class="val" text-anchor="middle" x="' + (i * slot + slot / 2).toFixed(1) + '" y="' + (44 - h).toFixed(1) + '">' + c + '</text>'; });
+  s += '<text class="axis" x="4" y="66">' + dShort(d0.getTime() - 13 * DAY) + '</text><text class="axis" x="' + (W - 4) + '" y="66" text-anchor="end">Today</text>';
+  box.innerHTML = s + '</svg>';
+}
+let breathTimer = null, breathEnd = 0;
+function tickBreath(){
+  const left = breathEnd - Date.now(); if (left <= 0) return endBreath(true);
+  const sec = Math.floor((180000 - left) / 1000), inn = sec % 10 < 4, l = Math.ceil(left / 1000);
+  $('breathText').textContent = inn ? 'Breathe in' : 'Breathe out'; $('orb').classList.toggle('in', inn);
+  $('breathTime').textContent = Math.floor(l / 60) + ':' + String(l % 60).padStart(2, '0') + ' left';
+}
+function endBreath(done){
+  clearInterval(breathTimer); breathTimer = null; $('breath').hidden = true; $('crave').hidden = false; $('orb').classList.remove('in');
+  toast(done ? 'Three minutes done. Craving counted.' : 'Stopped. The craving is still counted.');
+}
+$('crave').onclick = () => {
+  (shared.cravings = shared.cravings || []).push({t: Date.now(), p: active}); saveData(); renderCravings();
+  breathEnd = Date.now() + 180000; $('breath').hidden = false; $('crave').hidden = true; tickBreath(); breathTimer = setInterval(tickBreath, 250);
+};
+$('breathStop').onclick = () => endBreath(false);
+// body recovery: general NHS timeline, ticked off by time since the smoke-free date
+const RECOVERY = [
+  [20 * 60e3, 'After 20 minutes', 'Pulse starts returning to normal.'],
+  [8 * 36e5, 'After 8 hours', 'Oxygen levels recovering; carbon monoxide in the blood halved.'],
+  [48 * 36e5, 'After 48 hours', 'Carbon monoxide flushed out; taste and smell improving.'],
+  [72 * 36e5, 'After 72 hours', 'Breathing feels easier and energy goes up.'],
+  [14 * DAY, 'After 2 to 12 weeks', 'Circulation improves, so blood reaches heart and muscles better.'],
+  [91 * DAY, 'After 3 to 9 months', 'Coughing and wheezing ease; lung function up by as much as 10%.'],
+  [365 * DAY, 'After 1 year', 'Heart attack risk about half that of a smoker.'],
+  [3650 * DAY, 'After 10 years', 'Risk of dying from lung cancer about half that of a smoker.']
+];
+function renderRecovery(elapsed){
+  const done = RECOVERY.filter(r => elapsed >= r[0]).length, next = RECOVERY[done];
+  let sum = 'Body recovery: ' + done + ' of ' + RECOVERY.length + ' stages';
+  if (next){ const d = (next[0] - elapsed) / DAY; sum += ', next in ' + (d >= 1 ? Math.ceil(d) + (Math.ceil(d) === 1 ? ' day' : ' days') : Math.max(1, Math.ceil(d * 24)) + ' h'); }
+  $('recovSum').textContent = sum;
+  $('recovList').innerHTML = RECOVERY.map((r, i) => '<li class="' + (i < done ? 'done' : 'todo') + '"><span class="tick"></span><span><b>' + r[1] + '</b>' + r[2] + '</span></li>').join('');
 }
 function fillQuit(){
   const q = shared.quit; if (!q) return;
   const d = new Date(q.start); $('qDate').value = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); $('qPer').value = q.perDay;
+  $('qCigs').value = q.cigs || ''; $('qPotName').value = q.potName || ''; $('qPotAmount').value = q.potAmount || '';
 }
 $('quitForm').onsubmit = ev => {
   ev.preventDefault();
   const start = new Date($('qDate').value + 'T00:00').getTime(), perDay = parseFloat($('qPer').value);
   if (!isFinite(start) || !(perDay > 0)){ toast('Pick a date and an amount per day.'); return; }
-  shared.quit = {start, perDay, u: Date.now()}; $('quitSetup').open = false; saveData(); render(); toast('Savings counter saved for both of you.');
+  shared.quit = {start, perDay, cigs: +$('qCigs').value || null, potName: $('qPotName').value.trim(), potAmount: +$('qPotAmount').value || null, u: Date.now()}; $('quitSetup').open = false; saveData(); render(); toast('Savings counter saved for both of you.');
 };
 setInterval(renderQuit, 60000);
 
@@ -881,6 +1042,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 
 $('connect').onclick = async () => {
   if (!navigator.bluetooth){ $('noBle').hidden = false; return; }
+  if (waiting){ hint('Already waiting for the scale. Step on it to wake it up.'); return; }
   hint('');
   try{
     if (!device){
@@ -903,14 +1065,8 @@ $('connect').onclick = async () => {
     else { hint('Failed while ' + stage + ' (' + txt + '). Step on the scale so the display is lit and tap Reconnect.'); $('connect').textContent = 'Reconnect'; }
   }
 };
-async function openGatt(){
-  setStatus('busy', 'Connecting'); stage = 'connecting to the scale';
-  let server = null, lastErr = null;
-  for (let i = 0; i < 3 && !server; i++){
-    try{ server = await device.gatt.connect(); }catch(e){ lastErr = e; log('Connect attempt ' + (i + 1) + ' failed: ' + errText(e)); await wait(700); }
-  }
-  if (!server) throw lastErr;
-  stage = 'reading what the scale offers';
+const heard = new WeakSet();
+async function listen(server){
   let services = [];
   try{ services = await server.getPrimaryServices(); }
   catch(e){ for (const u of SERVICES){ try{ services.push(await server.getPrimaryService(u)); }catch(_){} } }
@@ -920,14 +1076,50 @@ async function openGatt(){
     for (const c of cs){
       if (!(c.properties.notify || c.properties.indicate)) continue;
       const sid = short(s.uuid); if (sid.length > 4 && sid !== 'ffb0') continue;   // skip firmware-update service
-      c.addEventListener('characteristicvaluechanged', ev => onPacket(c.uuid, ev.target.value));
+      if (!heard.has(c)){ c.addEventListener('characteristicvaluechanged', ev => onPacket(c.uuid, ev.target.value)); heard.add(c); }
       try{ await c.startNotifications(); subs++; log('Listening on ' + short(c.uuid)); }catch(e){ log('Subscribe ' + short(c.uuid) + ' failed: ' + errText(e)); }
     }
   }
-  setStatus('on', device.name || 'Connected'); $('connect').textContent = 'Reconnect';
-  hint(subs ? 'Connected. Step on the scale, barefoot, as ' + prof().name + '.' : 'Connected, but the scale offers nothing to listen to. Copy the log under Raw data and setup and send it to Claude.');
+  return subs;
 }
-function onDisconnect(){ setStatus('off', 'Scale went to sleep'); live = null; liveBal = null; cur = null; stepNote = ''; render(); log('Disconnected'); }
+async function openGatt(){
+  setStatus('busy', 'Connecting'); stage = 'connecting to the scale';
+  let server = null, lastErr = null;
+  for (let i = 0; i < 3 && !server; i++){
+    try{ server = await device.gatt.connect(); }catch(e){ lastErr = e; log('Connect attempt ' + (i + 1) + ' failed: ' + errText(e)); await wait(700); }
+  }
+  if (!server) throw lastErr;
+  stage = 'reading what the scale offers';
+  const subs = await listen(server);
+  setStatus('on', device.name || 'Connected'); $('connect').textContent = 'Reconnect';
+  hint(subs ? 'Connected. Step on the scale, barefoot. While this page stays open it reconnects by itself.' : 'Connected, but the scale offers nothing to listen to. Copy the log under Raw data and setup and send it to Claude.');
+}
+// After the scale falls asleep, keep a connection request open: it completes when the scale next wakes up.
+let waiting = false;
+async function waitForScale(){
+  if (!device || waiting) return; waiting = true;
+  const until = Date.now() + 30 * 60000;
+  while (device && Date.now() < until){
+    try{
+      setStatus('busy', 'Waiting for the scale');
+      const server = await device.gatt.connect(); await listen(server);
+      setStatus('on', device.name || 'Connected'); hint(''); log('Reconnected by itself'); waiting = false; return;
+    }catch(e){ log('Auto-reconnect: ' + errText(e)); await wait(4000); }
+  }
+  waiting = false; setStatus('off', 'Not connected');
+}
+function onDisconnect(){ live = null; liveBal = null; cur = null; stepNote = ''; render(); log('Disconnected'); setStatus('off', 'Scale went to sleep'); waitForScale(); }
+// On opening the page: if the browser remembers the scale, start waiting for it without a tap.
+async function restoreDevice(){
+  try{
+    if (!navigator.bluetooth) return;
+    if (!navigator.bluetooth.getDevices){ log('This browser does not remember the scale between visits, so the first connect needs a tap.'); return; }
+    const ds = await navigator.bluetooth.getDevices(), d = ds.find(x => /^LG/i.test(x.name || '')) || ds[0];
+    if (!d){ log('No remembered scale yet.'); return; }
+    device = d; try{ device.addEventListener('gattserverdisconnected', onDisconnect); }catch(e){}
+    $('connect').textContent = 'Reconnect'; log('Remembered scale: ' + (d.name || '(no name)')); waitForScale();
+  }catch(e){ log('Could not restore the scale: ' + errText(e)); }
+}
 
 /* ---------- LG1178 (Fitdays) packet format ----------
    20 bytes, starts with ac, byte 18 is the packet type:
@@ -989,7 +1181,7 @@ $('copyLog').onclick = () => copy(logLines.join('\n') || 'empty', 'Log copied.')
 /* ---------- start ---------- */
 if (!navigator.bluetooth) $('noBle').hidden = false;
 try{ if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); }catch(e){}
-fillProfile(); fillQuit(); render();
+fillProfile(); fillQuit(); render(); restoreDevice();
 (async () => {
   // if the browser emptied localStorage but the IndexedDB copy survived, restore from it
   const snap = await idb.get();
