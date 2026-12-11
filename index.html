@@ -55,7 +55,7 @@ label.check input{width:22px;min-height:22px;accent-color:var(--accent)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
-header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:0 4px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 4px;position:sticky;top:0;z-index:4;background:color-mix(in srgb,var(--bg) 88%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 .status{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--muted)}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--soft)}
 .status[data-s="on"] .dot{background:var(--m-muscle)}
@@ -160,7 +160,10 @@ pre{margin:0;font:12px/1.5 var(--mono);background:var(--bg);border-radius:14px;p
 <main>
   <header>
     <h1>Weigh-in</h1>
-    <span class="status" id="status" data-s="off"><span class="dot"></span><span id="statusText">Not connected</span></span>
+    <span class="row" style="gap:8px;flex-wrap:nowrap">
+      <span class="status" id="status" data-s="off"><span class="dot"></span><span id="statusText">Not connected</span></span>
+      <button class="primary" id="connectTop" style="min-height:40px;padding:0 14px;font-size:14px">Connect</button>
+    </span>
   </header>
 
   <div class="tabs who" id="who" role="group" aria-label="Who is weighing"></div>
@@ -330,6 +333,7 @@ pre{margin:0;font:12px/1.5 var(--mono);background:var(--bg);border-radius:14px;p
       <div class="stack">
         <label for="modeSel">The scale's second value is<select id="modeSel"><option value="balance">Left/right balance</option><option value="impedance">Body resistance (impedance)</option></select></label>
         <label style="flex-direction:row;align-items:center;gap:10px"><input id="flip" type="checkbox" style="width:22px;min-height:22px"> Swap left and right in balance</label>
+        <label class="check" for="autoRe"><input id="autoRe" type="checkbox"> Try to reconnect by itself (experimental)</label>
         <div class="row"><button id="copyLog">Copy log</button></div>
         <pre id="log" aria-label="Bluetooth log">Nothing received yet.</pre>
       </div>
@@ -1030,7 +1034,7 @@ function log(s){
   logLines.push(ts + ' ' + s); if (logLines.length > 400) logLines.shift();
   const pre = $('log'); pre.textContent = logLines.join('\n'); pre.scrollTop = pre.scrollHeight;
 }
-function setStatus(state, text){ $('status').dataset.s = state; $('statusText').textContent = text; }
+function setStatus(state, text){ $('status').dataset.s = state; $('statusText').textContent = text; $('connectTop').textContent = state === 'on' ? 'Reconnect' : 'Connect'; }
 function hint(text){ $('hint').hidden = !text; $('hint').textContent = text || ''; }
 function errText(e){
   if (e == null) return 'no details given'; if (typeof e === 'string') return e;
@@ -1040,36 +1044,41 @@ function errText(e){
 }
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
-$('connect').onclick = async () => {
+// Manual connect. Always available: every tap cancels whatever was going on and starts clean.
+let flowId = 0, lastTap = 0, connecting = false;
+let autoOn = store.get('scale.auto.v1', false);
+async function manualConnect(){
   if (!navigator.bluetooth){ $('noBle').hidden = false; return; }
-  if (connecting) return;
-  if (waiting || device){   // let go of the old connection attempt and start clean
-    stopWaiting(); const old = device; device = null;
-    try{ if (old && old.gatt && old.gatt.connected) old.gatt.disconnect(); }catch(e){}
-  }
-  connecting = true; hint('');
+  if (Date.now() - lastTap < 1200) return;   // ignore a double tap
+  lastTap = Date.now();
+  const my = ++flowId; stopWaiting();
+  const old = device; device = null;
+  try{ if (old && old.gatt) old.gatt.disconnect(); }catch(e){}   // also cancels a connection request that is still pending
+  hint(''); connecting = true;
   try{
-    if (!device){
-      stage = 'picking the scale'; setStatus('busy', 'Looking for the scale');
-      const tries = [{acceptAllDevices: true, optionalServices: SERVICES}, {filters: [{namePrefix: 'LG'}], optionalServices: SERVICES}, {acceptAllDevices: true}];
-      let lastErr = null;
-      for (const opts of tries){
-        const t0 = Date.now();
-        try{ device = await navigator.bluetooth.requestDevice(opts); break; }
-        catch(e){ lastErr = e; const ms = Date.now() - t0; log('Device request rejected after ' + ms + ' ms: ' + errText(e)); if (ms > 1500) break; }
-      }
-      if (!device) throw lastErr;
-      try{ device.addEventListener('gattserverdisconnected', onDisconnect); }catch(e){}
-      log('Chosen device: ' + (device.name || '(no name)'));
+    stage = 'picking the scale'; setStatus('busy', 'Looking for the scale');
+    const tries = [{acceptAllDevices: true, optionalServices: SERVICES}, {filters: [{namePrefix: 'LG'}], optionalServices: SERVICES}, {acceptAllDevices: true}];
+    let picked = null, lastErr = null;
+    for (const opts of tries){
+      const t0 = Date.now();
+      try{ picked = await navigator.bluetooth.requestDevice(opts); break; }
+      catch(e){ lastErr = e; const ms = Date.now() - t0; log('Device request rejected after ' + ms + ' ms: ' + errText(e)); if (ms > 1500) break; }
     }
-    await openGatt();
+    if (my !== flowId) return;
+    if (!picked) throw lastErr;
+    device = picked;
+    try{ device.addEventListener('gattserverdisconnected', onDisconnect); }catch(e){}
+    log('Chosen device: ' + (device.name || '(no name)'));
+    await openGatt(my);
   }catch(e){
+    if (my !== flowId) return;
     const txt = errText(e); log('Error while ' + stage + ': ' + txt); setStatus('off', 'Not connected');
     if (stage === 'picking the scale'){ device = null; hint('No scale found or picked. Step on the scale so its display lights up, then tap Connect right away and choose LG1178.'); }
-    else { hint('Failed while ' + stage + ' (' + txt + '). Step on the scale so the display is lit and tap Connect scale.'); }
-  }
-  connecting = false;
-};
+    else hint('Failed while ' + stage + ' (' + txt + '). Step on the scale so the display is lit and tap Connect again.');
+  }finally{ if (my === flowId) connecting = false; }
+}
+$('connect').onclick = manualConnect; $('connectTop').onclick = manualConnect;
+
 const heard = new WeakSet();
 async function listen(server){
   let services = [];
@@ -1087,20 +1096,23 @@ async function listen(server){
   }
   return subs;
 }
-async function openGatt(){
+async function openGatt(my){
   setStatus('busy', 'Connecting'); stage = 'connecting to the scale';
-  let server = null, lastErr = null;
+  const dev = device; let server = null, lastErr = null;
   for (let i = 0; i < 3 && !server; i++){
-    try{ server = await device.gatt.connect(); }catch(e){ lastErr = e; log('Connect attempt ' + (i + 1) + ' failed: ' + errText(e)); await wait(700); }
+    try{ server = await Promise.race([dev.gatt.connect(), wait(12000).then(() => { throw new Error('the scale did not answer within 12 seconds'); })]); }
+    catch(e){ lastErr = e; log('Connect attempt ' + (i + 1) + ' failed: ' + errText(e)); await wait(700); }
+    if (my !== flowId) return;
   }
   if (!server) throw lastErr;
   stage = 'reading what the scale offers';
   const subs = await listen(server);
-  setStatus('on', device.name || 'Connected');
-  hint(subs ? 'Connected. Step on the scale, barefoot. While this page stays open it reconnects by itself.' : 'Connected, but the scale offers nothing to listen to. Copy the log under Raw data and setup and send it to Claude.');
+  if (my !== flowId) return;
+  setStatus('on', dev.name || 'Connected');
+  hint(subs ? 'Connected. Step on the scale, barefoot.' : 'Connected, but the scale offers nothing to listen to. Copy the log under Raw data and setup and send it to Claude.');
 }
 // After the scale falls asleep, keep trying to reconnect for a while. This must never block the Connect button.
-let waiting = false, waitToken = 0, connecting = false;
+let waiting = false, waitToken = 0;
 function stopWaiting(){ waitToken++; waiting = false; }
 async function waitForScale(maxMs){
   if (!device || waiting || connecting) return;
@@ -1123,12 +1135,14 @@ async function waitForScale(maxMs){
 function onDisconnect(ev){
   if (ev && ev.target && device && ev.target !== device) return;   // an old device we already let go of
   live = null; liveBal = null; cur = null; stepNote = ''; render(); log('Disconnected');
-  if (!waiting){ setStatus('off', 'Scale went to sleep'); waitForScale(10 * 60000); }
+  if (waiting) return;
+  setStatus('off', 'Scale went to sleep');
+  if (autoOn) waitForScale(10 * 60000); else hint('The scale went to sleep. Step on it and tap Connect to weigh again.');
 }
 // On opening the page: if the browser remembers the scale, try it briefly without a tap.
 async function restoreDevice(){
   try{
-    if (!navigator.bluetooth) return;
+    if (!navigator.bluetooth || !autoOn) return;
     if (!navigator.bluetooth.getDevices){ log('This browser does not remember the scale between visits, so the first connect needs a tap.'); return; }
     const ds = await navigator.bluetooth.getDevices(), d = ds.find(x => /^LG/i.test(x.name || '')) || ds[0];
     if (!d || device || connecting){ if (!d) log('No remembered scale yet.'); return; }
@@ -1192,6 +1206,7 @@ function saveWeighIn(kg){
   cur = e.id;
   toast('Saved ' + f1(kg) + ' kg for ' + who.name + '.', o ? 'Move to ' + o.name : '', o ? () => { e.p = o.id; touch(e); saveData(); render(); } : null);
 }
+$('autoRe').checked = autoOn; $('autoRe').onchange = () => { autoOn = $('autoRe').checked; store.set('scale.auto.v1', autoOn); if (!autoOn && waiting){ stopWaiting(); setStatus('off', 'Not connected'); hint(''); } };
 $('copyLog').onclick = () => copy(logLines.join('\n') || 'empty', 'Log copied.');
 
 /* ---------- start ---------- */
