@@ -1042,8 +1042,12 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 
 $('connect').onclick = async () => {
   if (!navigator.bluetooth){ $('noBle').hidden = false; return; }
-  if (waiting){ hint('Already waiting for the scale. Step on it to wake it up.'); return; }
-  hint('');
+  if (connecting) return;
+  if (waiting || device){   // let go of the old connection attempt and start clean
+    stopWaiting(); const old = device; device = null;
+    try{ if (old && old.gatt && old.gatt.connected) old.gatt.disconnect(); }catch(e){}
+  }
+  connecting = true; hint('');
   try{
     if (!device){
       stage = 'picking the scale'; setStatus('busy', 'Looking for the scale');
@@ -1062,8 +1066,9 @@ $('connect').onclick = async () => {
   }catch(e){
     const txt = errText(e); log('Error while ' + stage + ': ' + txt); setStatus('off', 'Not connected');
     if (stage === 'picking the scale'){ device = null; hint('No scale found or picked. Step on the scale so its display lights up, then tap Connect right away and choose LG1178.'); }
-    else { hint('Failed while ' + stage + ' (' + txt + '). Step on the scale so the display is lit and tap Reconnect.'); $('connect').textContent = 'Reconnect'; }
+    else { hint('Failed while ' + stage + ' (' + txt + '). Step on the scale so the display is lit and tap Connect scale.'); }
   }
+  connecting = false;
 };
 const heard = new WeakSet();
 async function listen(server){
@@ -1091,33 +1096,44 @@ async function openGatt(){
   if (!server) throw lastErr;
   stage = 'reading what the scale offers';
   const subs = await listen(server);
-  setStatus('on', device.name || 'Connected'); $('connect').textContent = 'Reconnect';
+  setStatus('on', device.name || 'Connected');
   hint(subs ? 'Connected. Step on the scale, barefoot. While this page stays open it reconnects by itself.' : 'Connected, but the scale offers nothing to listen to. Copy the log under Raw data and setup and send it to Claude.');
 }
-// After the scale falls asleep, keep a connection request open: it completes when the scale next wakes up.
-let waiting = false;
-async function waitForScale(){
-  if (!device || waiting) return; waiting = true;
-  const until = Date.now() + 30 * 60000;
-  while (device && Date.now() < until){
+// After the scale falls asleep, keep trying to reconnect for a while. This must never block the Connect button.
+let waiting = false, waitToken = 0, connecting = false;
+function stopWaiting(){ waitToken++; waiting = false; }
+async function waitForScale(maxMs){
+  if (!device || waiting || connecting) return;
+  const my = ++waitToken, dev = device, until = Date.now() + (maxMs || 10 * 60000); waiting = true;
+  setStatus('busy', 'Waiting for the scale'); hint('Waiting for the scale to wake up. Step on it. If nothing happens, tap Connect scale.');
+  while (my === waitToken && device === dev && Date.now() < until){
     try{
-      setStatus('busy', 'Waiting for the scale');
-      const server = await device.gatt.connect(); await listen(server);
-      setStatus('on', device.name || 'Connected'); hint(''); log('Reconnected by itself'); waiting = false; return;
-    }catch(e){ log('Auto-reconnect: ' + errText(e)); await wait(4000); }
+      const server = await Promise.race([dev.gatt.connect(), wait(12000).then(() => { throw new Error('no answer in 12 s'); })]);
+      if (my !== waitToken || device !== dev) return;
+      await listen(server);
+      if (my !== waitToken) return;
+      waiting = false; setStatus('on', dev.name || 'Connected'); hint(''); log('Reconnected by itself'); return;
+    }catch(e){
+      if (my !== waitToken) return;
+      log('Auto-reconnect: ' + errText(e)); await wait(2500);
+    }
   }
-  waiting = false; setStatus('off', 'Not connected');
+  if (my === waitToken){ waiting = false; setStatus('off', 'Not connected'); hint('The scale did not answer. Step on it so the display lights up, then tap Connect scale.'); }
 }
-function onDisconnect(){ live = null; liveBal = null; cur = null; stepNote = ''; render(); log('Disconnected'); setStatus('off', 'Scale went to sleep'); waitForScale(); }
-// On opening the page: if the browser remembers the scale, start waiting for it without a tap.
+function onDisconnect(ev){
+  if (ev && ev.target && device && ev.target !== device) return;   // an old device we already let go of
+  live = null; liveBal = null; cur = null; stepNote = ''; render(); log('Disconnected');
+  if (!waiting){ setStatus('off', 'Scale went to sleep'); waitForScale(10 * 60000); }
+}
+// On opening the page: if the browser remembers the scale, try it briefly without a tap.
 async function restoreDevice(){
   try{
     if (!navigator.bluetooth) return;
     if (!navigator.bluetooth.getDevices){ log('This browser does not remember the scale between visits, so the first connect needs a tap.'); return; }
     const ds = await navigator.bluetooth.getDevices(), d = ds.find(x => /^LG/i.test(x.name || '')) || ds[0];
-    if (!d){ log('No remembered scale yet.'); return; }
+    if (!d || device || connecting){ if (!d) log('No remembered scale yet.'); return; }
     device = d; try{ device.addEventListener('gattserverdisconnected', onDisconnect); }catch(e){}
-    $('connect').textContent = 'Reconnect'; log('Remembered scale: ' + (d.name || '(no name)')); waitForScale();
+    log('Remembered scale: ' + (d.name || '(no name)')); waitForScale(25000);
   }catch(e){ log('Could not restore the scale: ' + errText(e)); }
 }
 
