@@ -1,7 +1,7 @@
 // Train tab: today's workout, progress per exercise, and the plan editor.
 import React, { useState, useEffect } from 'react';
 import { Box, Stack, Typography, Button, Chip, List, ListItem, ListItemButton, ListItemAvatar, ListItemText, Avatar, Card, CardContent, Select, MenuItem,
-  FormControl, InputLabel, Collapse, TextField, IconButton, Divider } from '@mui/material';
+  FormControl, InputLabel, Collapse, TextField, IconButton, Divider, Link } from '@mui/material';
 import CheckIcon from '@mui/icons-material/CheckRounded';
 import ChevronRightIcon from '@mui/icons-material/ChevronRightRounded';
 import ArrowBackIcon from '@mui/icons-material/ArrowBackRounded';
@@ -217,6 +217,7 @@ function PlanEditor({pl}){
       <Box><Button startIcon={<ArrowBackIcon />} onClick={() => setView({planId: null})}>All plans</Button></Box>
       <Section>
         <BlurField label="Plan name" value={pl.name} onCommit={v => { pl.name = v; touchPlan(pl); }} slotProps={{htmlInput: {maxLength: 40}}} />
+        {pl.src && <Typography variant="body2" color="text.secondary">Routine from <Link href={pl.src.url} target="_blank" rel="noopener">{pl.src.name}</Link>. Sets and reps as published; change anything you like.</Typography>}
         <Stack direction="row" spacing={1} useFlexGap sx={{flexWrap: 'wrap', alignItems: 'center'}}>
           {inUse ? <Chip color="secondary" label={'In use by ' + p.name} /> : <Button variant="contained" color="secondary" size="small" onClick={() => usePlan(pl.id)}>Use this plan</Button>}
           <Button size="small" onClick={() => dupPlan(pl)}>Duplicate</Button>

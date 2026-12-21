@@ -79,7 +79,7 @@ function SyncCard(){
         : <Alert severity="warning">This browser is not saving data. Check private mode or free space, and copy a backup now.</Alert>}
       <Hint>Without sync, your data lives only in this browser and iOS can clear it. With sync it is also kept in a private GitHub repo of yours and shared between phones.</Hint>
       <TextField label="Private repo (owner/name)" value={repo} onChange={e => setRepo(e.target.value)} slotProps={{htmlInput: {autoCapitalize: 'off', autoComplete: 'off', spellCheck: false}}} />
-      <TextField label="Access token (Contents: read and write)" type="password" value={token} onChange={e => setToken(e.target.value)} slotProps={{htmlInput: {autoComplete: 'off'}}} />
+      <TextField label="Access token" helperText="Fine-grained token with Contents: read and write on this repo only." type="password" value={token} onChange={e => setToken(e.target.value)} slotProps={{htmlInput: {autoComplete: 'off'}}} />
       <Stack direction="row" spacing={1} useFlexGap sx={{flexWrap: 'wrap'}}>
         <Button variant="contained" onClick={save} disabled={S.sync.busy}>{S.sync.busy ? 'Syncing\u2026' : 'Save and sync now'}</Button>
         {on && <Button onClick={() => { setSync('', ''); setToken(''); }}>Turn sync off</Button>}

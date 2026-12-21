@@ -25,15 +25,16 @@ const longDate = t => new Date(t).toLocaleDateString(undefined, {day: 'numeric',
 /* ---------- overview ---------- */
 function Overview({p, list, tl}){
   const last = list[list.length - 1], tlast = tl[tl.length - 1];
-  const pts = tl.map(e => ({t: e.t, v: e.kg}));
+  const pts = tl.map(e => ({t: e.t, v: e.kg})), recent = pts.filter(q => q.t >= Date.now() - 30 * DAY);
   const d = days => { const ref = tlast && atOrBefore(tl, tlast.t - days * DAY); return ref ? tlast.kg - ref.kg : null; };
   const inbox = S.entries.filter(e => e.p === '?').length;
   const g = goalState(p, tl), sl = pace(tl), wk = sl == null ? '' : signed(sl * 7) + ' kg a week';
   return (
     <>
       <Section>
-        <Box aria-live="polite">
-          <Typography variant="h1" component="div" sx={{...numSx, color: S.live != null ? 'primary.main' : 'text.primary'}}>
+        <Stack direction="row" spacing={1} sx={{justifyContent: 'space-between', alignItems: 'flex-start'}}>
+        <Box aria-live="polite" sx={{minWidth: 0}}>
+          <Typography variant="h1" component="div" sx={{...numSx, whiteSpace: 'nowrap', fontSize: 'clamp(52px, 17vw, 72px)', color: S.live != null ? 'primary.main' : 'text.primary'}}>
             {S.live != null ? f1(S.live) : last ? f1(last.kg) : '\u2013'}
             <Typography component="span" color="text.secondary" sx={{fontSize: '0.24em', fontWeight: 500, letterSpacing: 0, ml: 1}}>kg</Typography>
           </Typography>
@@ -41,13 +42,19 @@ function Overview({p, list, tl}){
             {S.stepNote || (last ? 'Last weigh-in: ' + dLong(last.t) : 'No weigh-ins for ' + p.name + ' yet. Step on the scale, then connect.')}
           </Typography>
         </Box>
+        <Button variant={S.scale.s === 'on' ? 'outlined' : 'contained'} size="small" startIcon={<BluetoothIcon />} onClick={connectScale} disabled={S.scale.s === 'busy'} aria-label={S.scale.s === 'on' ? 'Reconnect scale' : 'Connect scale'} sx={{flexShrink: 0, mt: 1}}>
+          {S.scale.s === 'busy' ? 'Wait' : S.scale.s === 'on' ? 'Connected' : 'Connect'}</Button>
+        </Stack>
+        {g && g.left >= 0.05 && <Typography sx={{...numSx, fontWeight: 600}}>
+          {f1(g.left)} kg to your goal of {f1(g.goal)}{g.sl != null && g.toward && g.eta - Date.now() <= 1095 * DAY ? ', around ' + new Date(g.eta).toLocaleDateString(undefined, {day: 'numeric', month: 'long'}) : ''}.</Typography>}
         {S.liveBal != null && <BalanceBar left={S.ui.flip ? 100 - S.liveBal : S.liveBal} />}
         {tlast && <Row3>
           <Mini label="In 7 days"><Delta v={d(7)} /></Mini>
           <Mini label="In 30 days"><Delta v={d(30)} /></Mini>
-          <Mini label="7-day avg">{f1(avgAt(pts, tlast.t))} kg</Mini>
+          <Mini label="Per week">{sl == null ? '\u2013' : <Delta v={sl * 7} />}</Mini>
         </Row3>}
-        <Button variant="contained" size="large" startIcon={<BluetoothIcon />} onClick={connectScale}>{S.scale.s === 'on' ? 'Reconnect scale' : 'Connect scale'}</Button>
+        {recent.length > 1 && <TrendChart height={150} label="7-day average weight over the last 30 days" goal={g && Math.abs(g.goal - tlast.kg) < 6 ? g.goal : null}
+          series={[{id: 'avg', pts: recent.map(q => ({t: q.t, v: avgAt(pts, q.t)})), area: true}]} />}
         {S.scale.hint && <Alert severity="info">{S.scale.hint}</Alert>}
         {inbox > 0 && <Alert severity="info" action={<Button color="inherit" size="small" onClick={() => setUi({wsub: 'log'})}>Open log</Button>}>
           {plural(inbox, 'stored weigh-in')} {inbox === 1 ? 'needs' : 'need'} a name.</Alert>}
@@ -60,12 +67,13 @@ function Overview({p, list, tl}){
             <Typography variant="body2" color="text.secondary">Goal {f1(g.goal)}</Typography>
           </Stack>
           <Progress value={g.pct * 100} label={Math.round(g.pct * 100) + ' percent of the way to the goal'} />
-          {g.steps.length > 0 && <Stack direction="row" useFlexGap spacing={0.75} aria-label="Milestones" sx={{flexWrap: 'wrap'}}>
+          {g.steps.length > 0 && <Stack direction="row" useFlexGap spacing={0.75} aria-label="Milestones" sx={{flexWrap: 'wrap', alignItems: 'center'}}>
+            <Typography variant="body2" color="text.secondary">Milestones</Typography>
             {g.steps.map((s, i) => s.done
               ? <Chip key={i} size="small" color="success" icon={<CheckIcon />} label={f1(s.kg)} sx={numSx} />
               : <Chip key={i} size="small" variant="outlined" color={s === g.next ? 'primary' : 'default'} label={f1(s.kg)} sx={numSx} />)}
           </Stack>}
-          {g.next && <Typography variant="body2" sx={numSx}>Next milestone: {f1(g.next.kg)} kg, {f1(Math.abs(g.nowAvg - g.next.kg))} kg away on your 7-day average.</Typography>}
+          {g.next && <Typography variant="body2" sx={numSx}>Next milestone: {f1(g.next.kg)} kg, {f1(Math.abs(g.nowAvg - g.next.kg))} kg away on your weekly average.</Typography>}
           {g.sl != null && g.left >= 0.05 && <Typography variant="body2" sx={numSx}>
             {!g.toward ? 'At the current pace (' + wk + ') the goal is not getting closer.'
               : g.eta - Date.now() > 1095 * DAY ? 'At this pace (' + wk + ') the goal is more than three years away.'
@@ -278,7 +286,7 @@ function Log({p, list}){
         {rec ? (
           <Grid3>
             <Stat label="Lowest weigh-in" color="success" value={f1(rec.lo.kg)} unit="kg" sub={dYear(rec.lo.t)} />
-            <Stat label="Lowest 7-day avg" color="primary" value={f1(rec.la.v)} unit="kg" sub={dYear(rec.la.t)} />
+            <Stat label="Low 7-day avg" color="primary" value={f1(rec.la.v)} unit="kg" sub={dYear(rec.la.t)} />
             <Stat label="Highest weigh-in" color="warning" value={f1(rec.hi.kg)} unit="kg" sub={dYear(rec.hi.t)} />
             <Stat label="Best week" color="info" value={rec.drop ? signed(rec.drop.d) : '\u2013'} unit={rec.drop ? 'kg' : ''} sub={rec.drop ? 'week of ' + dShort(weekStart(rec.drop.k)) : 'needs two weeks in a row'} />
             <Stat label="Longest streak" color="secondary" value={String(st.best)} unit={st.best === 1 ? 'day' : 'days'} sub={'current: ' + st.cur} />

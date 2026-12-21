@@ -56,9 +56,9 @@ function Savings({st}){
         <Progress value={st.total / st.pot * 100} label={Math.round(Math.min(100, st.total / st.pot * 100)) + ' percent of ' + name} />
       </Stack>}
       <Row3>
-        <Stat label="per week" value={euro(q.perDay * 7)} color="success" />
-        <Stat label="per month" value={euro(q.perDay * 365 / 12)} color="success" />
-        <Stat label="per year" value={euro(q.perDay * 365)} color="success" />
+        <Stat label="a week" value={euro(q.perDay * 7)} color="success" />
+        <Stat label="a month" value={euro(q.perDay * 365 / 12)} color="success" />
+        <Stat label="a year" value={euro(q.perDay * 365)} color="success" />
       </Row3>
       <Stack spacing={0.75}>
         <Stack direction="row" spacing={1} sx={{...numSx, justifyContent: 'space-between'}}>
@@ -142,7 +142,7 @@ function Recovery({st}){
       </List>
       <Button size="small" onClick={() => setAllStages(!allStages)} sx={{alignSelf: 'flex-start'}}>{allStages ? 'Show fewer stages' : 'Show all 8 stages'}</Button>
       <Typography variant="caption" color="text.secondary">
-        General timeline from the NHS, not a measurement of you. <Link href="https://www.nhs.uk/better-health/quit-smoking/" target="_blank" rel="noopener">NHS: quit smoking</Link>
+        General timeline from the NHS, not a measurement of you. <Link href="https://www.nhs.uk/better-health/quit-smoking/" target="_blank" rel="noopener" sx={{display: 'inline-block', py: 1.5}}>NHS: quit smoking</Link>
       </Typography>
     </Section>
   );

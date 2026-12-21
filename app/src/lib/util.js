@@ -8,7 +8,7 @@ export const num = n => String(Math.round(n * 100) / 100);                 // 62
 export const signed = n => (n > 0.04 ? '+' : n < -0.04 ? '\u2212' : '') + Math.abs(n).toFixed(1);
 export const dShort = t => new Date(t).toLocaleDateString(undefined, {day: 'numeric', month: 'short'});
 export const dYear = t => dShort(t) + ' ' + new Date(t).getFullYear();
-export const dLong = t => new Date(t).toLocaleString(undefined, {weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'});
+export const dLong = t => new Date(t).toLocaleString(undefined, {weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit'});
 export const euro = v => v.toLocaleString(undefined, {style: 'currency', currency: 'EUR', maximumFractionDigits: v >= 100 ? 0 : 2});
 export const clock = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 export const dayIdx = t => Math.floor((t - new Date(t).getTimezoneOffset() * 6e4) / DAY);   // local calendar day number
