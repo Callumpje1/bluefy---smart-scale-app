@@ -238,11 +238,11 @@ function PlanEditor({pl}){
               <Button size="small" onClick={() => openSheet({type: 'picker', onPick: id => { it.ex = id; touchPlan(pl); closeSheet(); }})}>Swap</Button>
               <IconButton aria-label={'Remove ' + exInfo(it.ex).n} onClick={() => { day.items.splice(i, 1); touchPlan(pl); }}><CloseIcon /></IconButton>
             </Stack>
-            <Box sx={{display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 1}}>
+            <Box sx={{display: 'grid', gridTemplateColumns: S.ui.restTimer ? 'repeat(4, 1fr)' : 'repeat(3, 1fr)', gap: 1}}>
               <IntField label="Sets" value={it.sets} onCommit={v => setField(it, 'sets', v)} />
               <IntField label="From" value={it.lo} onCommit={v => setField(it, 'lo', v)} />
               <IntField label="To" value={it.hi} onCommit={v => setField(it, 'hi', v)} />
-              <IntField label="Rest s" value={it.rest} onCommit={v => setField(it, 'rest', v)} />
+              {S.ui.restTimer && <IntField label="Rest s" value={it.rest} onCommit={v => setField(it, 'rest', v)} />}
             </Box>
           </Box>
         ))}

@@ -58,7 +58,7 @@ export const range = it => it.lo === it.hi ? String(it.hi) : it.lo + '\u2013' + 
 export const myWorkouts = () => S.workouts.filter(w => w.p === S.active).sort(byT);
 export const volume = w => w.sets.reduce((s, x) => s + x.kg * x.reps, 0);
 export const e1rm = s => s.kg > 0 && s.reps >= 1 && s.reps <= 12 ? s.kg * (1 + s.reps / 30) : 0;   // Epley estimate
-export const dayMinutes = d => Math.round(d.items.reduce((s, it) => s + it.sets * (it.rest + 45), 0) / 60);
+export const dayMinutes = d => Math.round(d.items.reduce((s, it) => s + it.sets * (it.rest + 45), 0) / 60 / 5) * 5;   // rough guide, to the nearest 5 minutes
 
 // Earlier performances of one exercise, newest first. Prefers the same day of the same plan, like for like.
 export function lastPerf(ex, pid, prog, day){
@@ -104,7 +104,7 @@ export function tickSet(i, j){
   if (!s.done && !(+s.reps > 0)){ toast('Fill in the reps for this set first.'); return; }
   s.done = !s.done; if (s.kg == null) s.kg = 0;
   if (s.done){
-    S.session.rest = Date.now() + it.rest * 1000; S.session.restLen = it.rest;
+    if (S.ui.restTimer){ S.session.rest = Date.now() + it.rest * 1000; S.session.restLen = it.rest; }   // the rest timer is optional, off by default
     for (const later of it.sets.slice(j + 1)) if (!later.done && later.kg == null) later.kg = s.kg;   // carry the weight down
   }
   saveSession();

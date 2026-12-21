@@ -75,7 +75,7 @@ export default function Workout(){
           <Box sx={{minWidth: 0}}>
             <Typography variant="overline" color="secondary.main" component="div">{i + 1} of {n} · {groupOf(ex)}</Typography>
             <Typography variant="h6" component="h2" sx={{lineHeight: 1.2}}>{ex.n}</Typography>
-            <Typography variant="caption" color="text.secondary" sx={numSx}>{it.sets.length} × {range(it)} reps · rest {clock(it.rest)} · how to</Typography>
+            <Typography variant="caption" color="text.secondary" sx={numSx}>{it.sets.length} × {range(it)} reps{S.ui.restTimer ? ' · rest ' + clock(it.rest) : ''} · how to</Typography>
           </Box>
         </ButtonBase>
         <Alert severity="info" icon={false} sx={{py: 0.25}}>{it.tip}</Alert>
