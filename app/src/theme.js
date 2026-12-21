@@ -1,9 +1,9 @@
 import { createTheme } from '@mui/material/styles';
 
 const display = '"Bricolage Grotesque","Figtree",ui-sans-serif,sans-serif';
-// One theme, light and dark, following the phone's setting.
+// One theme. Light unless dark is switched on under You.
 export const theme = createTheme({
-  cssVariables: true,
+  cssVariables: {colorSchemeSelector: 'class'},
   colorSchemes: {
     light: { palette: { primary: {main: '#4A57F5'}, secondary: {main: '#E5481C'}, success: {main: '#0A7F5A'}, warning: {main: '#AD5E08'}, info: {main: '#1487B8'},
       background: {default: '#F5F6FA', paper: '#FFFFFF'}, text: {primary: '#101828', secondary: '#4E596B'}, divider: '#E6E9F0' } },

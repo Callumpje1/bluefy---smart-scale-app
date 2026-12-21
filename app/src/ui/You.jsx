@@ -1,5 +1,6 @@
 // The You tab: profile, extras, storage and sync, backup, scale tools.
 import React, { useEffect, useState } from 'react';
+import { useColorScheme } from '@mui/material/styles';
 import { Alert, Box, Button, FormControlLabel, MenuItem, Stack, Switch, TextField, Typography } from '@mui/material';
 import { S, useStore, prof, mine, saveData, toast, setUi, setView, setSync, sync } from '../lib/store.js';
 import { quitOn } from '../lib/quit.js';
@@ -14,6 +15,10 @@ async function copy(text, ok){
 }
 const formOf = p => ({name: p.name || '', h: p.h || '', by: p.by || '', sex: p.sex || '', goal: p.goal || ''});
 
+function DarkSwitch(){
+  const {mode, setMode} = useColorScheme();
+  return <Box><FormControlLabel sx={{minHeight: 44}} control={<Switch checked={mode === 'dark'} onChange={e => setMode(e.target.checked ? 'dark' : 'light')} />} label="Dark mode" /></Box>;
+}
 function Profile(){
   const p = prof();
   const [f, setF] = useState(formOf(p));
@@ -55,6 +60,7 @@ function Extras(){
         <FormControlLabel sx={{minHeight: 44}} control={<Switch checked={!!S.ui.restTimer} onChange={e => setUi({restTimer: e.target.checked})} />} label="Rest timer in workouts" />
         <Hint>Counts down after each set you tick. Off means you rest on feel.</Hint>
       </Box>
+      <DarkSwitch />
     </Section>
   );
 }
