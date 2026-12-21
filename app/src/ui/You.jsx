@@ -1,5 +1,6 @@
 // The You tab: profile, extras, storage and sync, backup, scale tools.
 import React, { useEffect, useState } from 'react';
+import { useColorScheme } from '@mui/material/styles';
 import { Alert, Box, Button, FormControlLabel, MenuItem, Stack, Switch, TextField, Typography } from '@mui/material';
 import { S, useStore, prof, mine, saveData, toast, setUi, setView, setSync, sync } from '../lib/store.js';
 import { quitOn } from '../lib/quit.js';
@@ -14,6 +15,10 @@ async function copy(text, ok){
 }
 const formOf = p => ({name: p.name || '', h: p.h || '', by: p.by || '', sex: p.sex || '', goal: p.goal || ''});
 
+function DarkSwitch(){
+  const {mode, setMode} = useColorScheme();
+  return <Box><FormControlLabel sx={{minHeight: 44}} control={<Switch checked={mode === 'dark'} onChange={e => setMode(e.target.checked ? 'dark' : 'light')} />} label="Dark mode" /></Box>;
+}
 function Profile(){
   const p = prof();
   const [f, setF] = useState(formOf(p));
@@ -55,6 +60,7 @@ function Extras(){
         <FormControlLabel sx={{minHeight: 44}} control={<Switch checked={!!S.ui.restTimer} onChange={e => setUi({restTimer: e.target.checked})} />} label="Rest timer in workouts" />
         <Hint>Counts down after each set you tick. Off means you rest on feel.</Hint>
       </Box>
+      <DarkSwitch />
     </Section>
   );
 }
@@ -79,7 +85,7 @@ function SyncCard(){
         : <Alert severity="warning">This browser is not saving data. Check private mode or free space, and copy a backup now.</Alert>}
       <Hint>Without sync, your data lives only in this browser and iOS can clear it. With sync it is also kept in a private GitHub repo of yours and shared between phones.</Hint>
       <TextField label="Private repo (owner/name)" value={repo} onChange={e => setRepo(e.target.value)} slotProps={{htmlInput: {autoCapitalize: 'off', autoComplete: 'off', spellCheck: false}}} />
-      <TextField label="Access token (Contents: read and write)" type="password" value={token} onChange={e => setToken(e.target.value)} slotProps={{htmlInput: {autoComplete: 'off'}}} />
+      <TextField label="Access token" helperText="Fine-grained token with Contents: read and write on this repo only." type="password" value={token} onChange={e => setToken(e.target.value)} slotProps={{htmlInput: {autoComplete: 'off'}}} />
       <Stack direction="row" spacing={1} useFlexGap sx={{flexWrap: 'wrap'}}>
         <Button variant="contained" onClick={save} disabled={S.sync.busy}>{S.sync.busy ? 'Syncing\u2026' : 'Save and sync now'}</Button>
         {on && <Button onClick={() => { setSync('', ''); setToken(''); }}>Turn sync off</Button>}

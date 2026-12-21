@@ -17,6 +17,7 @@ export function exInfo(id){
   const own = S.shared.ex && S.shared.ex[id];
   if (exMap.has(id)) return exMap.get(id);
   if (core[id]) return Object.assign({id, ins: [], im: 2, sm: []}, core[id]);
+  if (EXTRA[id]) return Object.assign({id, ins: [], im: 0, sm: []}, EXTRA[id]);
   if (own && own.n) return {id, n: own.n, eq: own.eq || 'other', pm: own.pm || [], sm: [], ins: [], im: 0};
   return {id, n: id.replace(/_/g, ' '), eq: 'other', pm: [], sm: [], ins: [], im: 0};
 }
@@ -35,24 +36,41 @@ export function setStep(id, inc){ S.shared.ex = S.shared.ex || {}; S.shared.ex[i
 export function addCustom(n, eq, pm){ const id = 'own_' + uid(); S.shared.ex = S.shared.ex || {}; S.shared.ex[id] = {n, eq: eq || 'other', pm: pm ? [pm] : [], u: Date.now()}; saveData(); return id; }
 
 const item = (ex, sets, lo, hi, rest) => ({ex, sets, lo, hi, rest});
+// The built-in plans follow published routines; `src` says where each comes from.
+// Three exercises in the machine routine are not in the exercise database, so they are defined here (no photos).
+const EXTRA = {
+  x_Machine_Lateral_Raise: {n: 'Machine Lateral Raise', eq: 'machine', pm: ['shoulders']},
+  x_Machine_Pullover: {n: 'Machine Pullover', eq: 'machine', pm: ['lats']},
+  x_Machine_Glute_Kickback: {n: 'Machine Glute Kickback', eq: 'machine', pm: ['glutes']}
+};
 export const BUILTIN = [
-  {id: 'machine3', name: 'Machine full body, 3 days', u: 0, days: [
-    {name: 'Day A', items: [item('Leg_Press', 3, 8, 12, 150), item('Machine_Bench_Press', 3, 8, 12, 120), item('Seated_Cable_Rows', 3, 8, 12, 120),
-      item('Machine_Shoulder_Military_Press', 2, 8, 12, 90), item('Seated_Leg_Curl', 2, 10, 15, 75), item('Cable_Crunch', 2, 10, 15, 60)]},
-    {name: 'Day B', items: [item('Hack_Squat', 3, 8, 12, 150), item('Wide-Grip_Lat_Pulldown', 3, 8, 12, 120), item('Leverage_Incline_Chest_Press', 3, 8, 12, 120),
-      item('Hyperextensions_Back_Extensions', 2, 10, 15, 75), item('Cable_Seated_Lateral_Raise', 2, 12, 15, 60), item('Triceps_Pushdown', 2, 10, 15, 60)]},
-    {name: 'Day C', items: [item('Leg_Press', 3, 12, 15, 120), item('Leverage_Iso_Row', 3, 10, 12, 90), item('Butterfly', 3, 10, 15, 75),
-      item('Close-Grip_Front_Lat_Pulldown', 3, 10, 12, 90), item('Leg_Extensions', 2, 12, 15, 60), item('Machine_Bicep_Curl', 2, 10, 15, 60)]}]},
-  {id: 'barbell3', name: 'Barbell full body, 3 days', u: 0, days: [
-    {name: 'Day A', items: [item('Barbell_Squat', 3, 5, 8, 180), item('Barbell_Bench_Press_-_Medium_Grip', 3, 5, 8, 150), item('Bent_Over_Barbell_Row', 3, 8, 10, 120),
-      item('Face_Pull', 2, 12, 15, 60), item('Hanging_Leg_Raise', 2, 8, 12, 60)]},
-    {name: 'Day B', items: [item('Barbell_Deadlift', 3, 5, 5, 180), item('Barbell_Shoulder_Press', 3, 5, 8, 150), item('Wide-Grip_Lat_Pulldown', 3, 8, 10, 120),
-      item('Leg_Press', 2, 10, 12, 120), item('Dumbbell_Bicep_Curl', 2, 10, 12, 60)]},
-    {name: 'Day C', items: [item('Barbell_Squat', 3, 8, 10, 150), item('Incline_Dumbbell_Press', 3, 8, 12, 120), item('Romanian_Deadlift', 3, 8, 10, 150),
-      item('Seated_Cable_Rows', 3, 10, 12, 90), item('Side_Lateral_Raise', 2, 12, 15, 60)]}]}
+  {id: 'ms-machine-ppl', name: 'Machine push, pull, legs', u: 0,
+    src: {name: 'Muscle & Strength: Machine Only Workout, a 3 Day Split', url: 'https://www.muscleandstrength.com/workouts/machines-only-3-day-split'}, days: [
+    {name: 'Push', items: [item('Leverage_Chest_Press', 4, 10, 10, 90), item('Leverage_Incline_Chest_Press', 3, 12, 15, 75), item('Butterfly', 3, 12, 15, 60),
+      item('Leverage_Shoulder_Press', 4, 10, 10, 90), item('x_Machine_Lateral_Raise', 3, 12, 15, 60), item('Triceps_Pushdown_-_Rope_Attachment', 3, 12, 15, 60)]},
+    {name: 'Pull', items: [item('Wide-Grip_Lat_Pulldown', 4, 10, 10, 90), item('Seated_Cable_Rows', 4, 10, 10, 90), item('x_Machine_Pullover', 3, 10, 12, 75),
+      item('Machine_Preacher_Curls', 3, 10, 12, 60), item('Cable_Hammer_Curls_-_Rope_Attachment', 3, 10, 12, 60)]},
+    {name: 'Legs', items: [item('Hack_Squat', 4, 10, 10, 90), item('Leg_Press', 4, 10, 10, 90), item('Lying_Leg_Curls', 3, 10, 12, 75),
+      item('Leg_Extensions', 3, 10, 12, 75), item('x_Machine_Glute_Kickback', 3, 10, 12, 60), item('Standing_Calf_Raises', 3, 15, 15, 60)]}]},
+  {id: 'wq-classic-ppl', name: 'Classic push, pull, legs (free weights)', u: 0,
+    src: {name: 'Workout Quest: The Classic 3-Day PPL', url: 'https://www.workoutquestapp.com/push-pull-legs-routine'}, days: [
+    {name: 'Push', items: [item('Barbell_Bench_Press_-_Medium_Grip', 4, 6, 8, 150), item('Incline_Dumbbell_Press', 3, 8, 10, 120), item('Barbell_Shoulder_Press', 3, 6, 8, 150),
+      item('Side_Lateral_Raise', 3, 12, 15, 75), item('Triceps_Pushdown', 3, 10, 12, 75)]},
+    {name: 'Pull', items: [item('Wide-Grip_Lat_Pulldown', 4, 6, 8, 150), item('Bent_Over_Barbell_Row', 4, 6, 8, 150), item('Seated_Cable_Rows', 3, 8, 10, 120),
+      item('Face_Pull', 3, 12, 15, 75), item('Barbell_Curl', 3, 8, 10, 75)]},
+    {name: 'Legs', items: [item('Barbell_Squat', 4, 6, 8, 180), item('Romanian_Deadlift', 3, 8, 10, 150), item('Leg_Press', 3, 10, 12, 120),
+      item('Lying_Leg_Curls', 3, 10, 12, 90), item('Standing_Calf_Raises', 4, 12, 15, 75)]}]}
 ];
-export function seedPlans(){ for (const b of BUILTIN) if (!S.programs.some(p => p.id === b.id)) S.programs.push(clone(b)); }
-export function planOf(p){ const id = p.train && p.train.prog; return S.programs.find(x => x.id === id) || S.programs.find(x => x.id === 'machine3') || S.programs[0]; }
+const RETIRED = ['machine3', 'barbell3', 'machineppl'];   // earlier home-made defaults
+export function seedPlans(){
+  // Drop the retired defaults unless someone edited them, and move anyone who was on one to the new default.
+  S.programs = S.programs.filter(p => !(RETIRED.includes(p.id) && !p.u));
+  for (const b of BUILTIN) if (!S.programs.some(p => p.id === b.id)) S.programs.push(clone(b));
+  const rank = p => { const i = BUILTIN.findIndex(x => x.id === p.id); return i < 0 ? 99 : i; };
+  S.programs.sort((a, b) => rank(a) - rank(b));
+  for (const p of S.profiles) if (p.train && !S.programs.some(x => x.id === p.train.prog)){ p.train = {prog: BUILTIN[0].id, next: 0}; p.u = Date.now(); }
+}
+export function planOf(p){ const id = p.train && p.train.prog; return S.programs.find(x => x.id === id) || S.programs.find(x => x.id === BUILTIN[0].id) || S.programs[0]; }
 export const nextDay = p => { const pl = planOf(p); return ((p.train && p.train.next) || 0) % Math.max(1, pl.days.length); };
 export const range = it => it.lo === it.hi ? String(it.hi) : it.lo + '\u2013' + it.hi;
 export const myWorkouts = () => S.workouts.filter(w => w.p === S.active).sort(byT);
