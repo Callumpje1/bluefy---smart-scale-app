@@ -28,7 +28,7 @@ function RestBar(){
   const left = ses ? (ses.rest - Date.now()) / 1000 : 0;
   const was = React.useRef(false);
   useEffect(() => { if (left > 0) was.current = true; else if (was.current){ was.current = false; beep(); try{ navigator.vibrate && navigator.vibrate(200); }catch(e){} } });
-  if (!ses || left <= 0) return null;
+  if (!ses || left <= 0 || !S.ui.restTimer) return null;
   const add = s => { ses.rest += s * 1000; ses.restLen = Math.max(1, ses.restLen + s); bump(); };
   return (
     <Paper elevation={6} sx={{position: 'fixed', left: 12, right: 12, bottom: S.view.inWorkout ? 12 : 'calc(72px + env(safe-area-inset-bottom))', maxWidth: 536, mx: 'auto', p: 1.5, borderRadius: 4, zIndex: 1200}}>

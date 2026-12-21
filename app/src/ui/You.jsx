@@ -51,6 +51,10 @@ function Extras(){
         <Hint>A shared counter for money saved, cravings and recovery. Shows as a card on Today.</Hint>
       </Box>
       {on && <Button variant="outlined" onClick={() => { setView({quitOpen: true}); window.scrollTo(0, 0); }}>Open smoke-free</Button>}
+      <Box>
+        <FormControlLabel sx={{minHeight: 44}} control={<Switch checked={!!S.ui.restTimer} onChange={e => setUi({restTimer: e.target.checked})} />} label="Rest timer in workouts" />
+        <Hint>Counts down after each set you tick. Off means you rest on feel.</Hint>
+      </Box>
     </Section>
   );
 }
